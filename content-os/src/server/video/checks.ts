@@ -27,6 +27,7 @@ export interface RenderStats {
   bitRate: number | null;
   integratedLufs: number | null;
   truePeakDb: number | null;
+  sizeBytes?: number | null;
 }
 
 /** Same tolerance rule as Script Lab: ±15 %, at least ±3 s. */
@@ -60,6 +61,8 @@ export function evaluateChecks(input: {
   const planned = timelineDuration(t);
   const durOk = Math.abs(stats.durationSeconds - planned) <= 0.5;
   add("duration_match", "Rendered duration", durOk ? "pass" : "warn", `${stats.durationSeconds.toFixed(1)}s rendered vs ${planned.toFixed(1)}s planned.`);
+  add("reels_min", "Instagram minimum length", stats.durationSeconds >= 3 ? "pass" : "fail", "Reels must be at least 3 seconds long.");
+  if (stats.sizeBytes) add("file_size", "File size", stats.sizeBytes <= 300 * 1024 * 1024 ? "pass" : "fail", `${(stats.sizeBytes / 1024 ** 2).toFixed(1)} MB (Instagram accepts up to 300 MB).`);
   add("duration_limit", "Maximum length", stats.durationSeconds <= VIDEO_LIMITS.maxOutputSeconds + 0.5 ? "pass" : "fail", `Limit ${VIDEO_LIMITS.maxOutputSeconds}s.`);
   if (input.targetSeconds) {
     const tol = durationTolerance(input.targetSeconds);

@@ -1,3 +1,4 @@
+import { IG_GRAPH } from "@/server/publish/config";
 import { combinedQuery, ProviderError, type DiscoveryProvider, type DiscoveryResult } from "../types";
 
 interface IgMedia {
@@ -42,7 +43,7 @@ export const instagramOwnMediaProvider: DiscoveryProvider = {
   async search(q, ctx) {
     const token = await ctx.getInstagramToken?.();
     if (!token) throw new ProviderError("instagram_own_media", "No connected Instagram account");
-    const url = new URL("https://graph.instagram.com/v21.0/me/media");
+    const url = new URL(`${IG_GRAPH.host}/${IG_GRAPH.version}/me/media`);
     url.searchParams.set("fields", "id,caption,media_type,media_product_type,permalink,thumbnail_url,media_url,timestamp,like_count,comments_count");
     url.searchParams.set("limit", "50");
     url.searchParams.set("access_token", token);

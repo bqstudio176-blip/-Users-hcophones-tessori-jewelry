@@ -7,9 +7,9 @@ import { DbError, type CreativeDb } from "./db";
 import { CREATIVE_PROMPT_VERSIONS, CREATIVE_SYSTEM_PROMPTS, type CreativeAgentId } from "./prompts";
 import type { RuleCategory, ScriptFormat } from "./rules/library";
 import { untrustedBlock } from "./sanitize";
-import { GeneratedScript, HookBatch, QualityAssessment, ResearchBrief, ScriptEditProposal, StrategyRecommendations } from "./schemas";
+import { CaptionBatch, GeneratedScript, HookBatch, QualityAssessment, ResearchBrief, ScriptEditProposal, StrategyRecommendations } from "./schemas";
 import { selectRules, type SelectableRule, type SelectedRule } from "./selection";
-import { scriptChecks, validateEditProposal, validateHooks, validateQuality, validateResearchBrief, validateScript, validateStrategy, type CurrentScene, type EditOperation } from "./validators";
+import { joinCaption, scriptChecks, validateCaptions, validateEditProposal, validateHooks, validateQuality, validateResearchBrief, validateScript, validateStrategy, type CurrentScene, type EditOperation } from "./validators";
 
 /**
  * Creative Orchestrator: validates requests, retrieves workspace-scoped
@@ -550,3 +550,48 @@ export async function assessScriptQuality(deps: OrchestratorDeps, scriptId: stri
 }
 
 export { PermanentError, RetryableError };
+
+// ---------------------------------------------------------------------------
+// Caption agent (Publish, decision D3): suggestions only — never auto-posted
+// ---------------------------------------------------------------------------
+export async function generateCaptionSuggestions(deps: OrchestratorDeps, input: { projectId: string; instructions?: string }): Promise<AgentResult<{ captions: { text: string; rationale: string }[] }>> {
+  const [project] = await deps.db.select<{ id: string; title: string; script_id: string | null; script_snapshot: { title?: string; scenes?: { scene_title: string; spoken_text: string; on_screen_text: string }[] } }>("video_projects", {
+    columns: "id, title, script_id, script_snapshot",
+    eq: { id: input.projectId, workspace_id: deps.workspaceId },
+  });
+  if (!project) return fail("not_found", "Video not found.");
+  if (!deps.model) return fail("not_configured");
+  let strategy: StrategyRow | null = null;
+  if (project.script_id) {
+    const [script] = await deps.db.select<{ strategy_id: string | null }>("scripts", { columns: "strategy_id", eq: { id: project.script_id } });
+    if (script?.strategy_id) strategy = await loadStrategy(deps, script.strategy_id);
+  }
+  const preferences = await deps.db.select<{ kind: string; scope: string; statement: string }>("creative_preferences", {
+    columns: "kind, scope, statement",
+    eq: { workspace_id: deps.workspaceId, approved: true },
+    limit: 20,
+  });
+  const scenes = (project.script_snapshot?.scenes ?? []).slice(0, 40);
+  const scriptText = scenes.map((s, i) => `Scene ${i + 1} (${s.scene_title}): ${s.spoken_text}${s.on_screen_text ? ` [on screen: ${s.on_screen_text}]` : ""}`).join("\n");
+
+  const result = await runAgent(deps, {
+    agent: "caption",
+    projectId: null,
+    schema: CaptionBatch,
+    summary: { video_project_id: project.id },
+    content: [{
+      type: "text",
+      text: [
+        "Write 3 Instagram Reels captions for this video.",
+        `Video title:\n${untrustedBlock("video_title", "T", project.title, 200)}`,
+        `What the video says (script):\n${untrustedBlock("script", "S", scriptText, 6000)}`,
+        strategy ? `Strategy brief (user-provided):\n${renderStrategy(strategy)}` : "No strategy brief.",
+        input.instructions ? `Extra user instructions:\n${untrustedBlock("user_instructions", "UI", input.instructions, 500)}` : "",
+        `Approved workspace preferences:\n${renderPreferences(preferences)}`,
+      ].filter(Boolean).join("\n\n"),
+    }],
+    validate: (out) => validateCaptions(out),
+  });
+  if (!result.ok) return result;
+  return { ok: true, creditsCharged: result.creditsCharged, runId: result.runId, captions: result.data.captions.map((c) => ({ text: joinCaption(c), rationale: c.rationale })) };
+}

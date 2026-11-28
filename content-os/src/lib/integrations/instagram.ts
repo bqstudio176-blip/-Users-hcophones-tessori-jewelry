@@ -1,20 +1,22 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { IG_GRAPH, IG_SCOPES } from "@/server/publish/config";
 
 /**
  * Instagram connection foundation (Instagram API with Instagram Login).
  *
- * Phase 1 scope: connect an account, read its basic profile, store an
- * encrypted long-lived token, disconnect. NO publishing (Phase 2+).
+ * Connect an account, read its basic profile, store an encrypted
+ * long-lived token, disconnect. Phase 5 adds the publishing scope; the
+ * publisher itself lives in src/server/publish.
  *
  * STATUS: implemented against Meta's documented endpoints but NOT verified
  * against a live Meta app in this phase (no app credentials were available).
  * See IMPLEMENTATION_STATUS.md.
  */
-export const INSTAGRAM_SCOPES = ["instagram_business_basic"] as const;
+export const INSTAGRAM_SCOPES = IG_SCOPES;
 const AUTHORIZE_URL = "https://www.instagram.com/oauth/authorize";
 const TOKEN_URL = "https://api.instagram.com/oauth/access_token";
 const GRAPH_URL = "https://graph.instagram.com";
-const GRAPH_VERSION = "v21.0";
+const GRAPH_VERSION = IG_GRAPH.version;
 const STATE_TTL_SECONDS = 10 * 60;
 export const IG_NONCE_COOKIE = "cos_ig_nonce";
 

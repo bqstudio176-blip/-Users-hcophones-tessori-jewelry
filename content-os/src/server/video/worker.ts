@@ -338,6 +338,7 @@ async function processRender(c: Ctx) {
       bitRate: m.bitRate,
       integratedLufs: loud.integratedLufs,
       truePeakDb: loud.truePeakDb,
+      sizeBytes: m.sizeBytes,
     };
     const gaps = await voiceoverGaps(c, t);
     const checks = evaluateChecks({
@@ -348,7 +349,7 @@ async function processRender(c: Ctx) {
       scriptChanged: r.script_current_version !== null && r.script_version !== null && r.script_current_version > r.script_version,
       gaps,
     });
-    await c.deps.pool.query("update public.video_renders set stats = $2, checks = $3 where id = $1", [r.id, JSON.stringify({ ...stats, sizeBytes: m.sizeBytes }), JSON.stringify(checks)]);
+    await c.deps.pool.query("update public.video_renders set stats = $2, checks = $3 where id = $1", [r.id, JSON.stringify(stats), JSON.stringify(checks)]);
     return `checks: ${checks.overall}`;
   });
 

@@ -37,7 +37,7 @@ describe("authorize URL", () => {
   it("requests only the basic scope (no publishing in Phase 1)", () => {
     const url = new URL(buildAuthorizeUrl({ appId: "123", redirectUri: "https://app.test/cb", state: "s" }));
     expect(url.origin + url.pathname).toBe("https://www.instagram.com/oauth/authorize");
-    expect(url.searchParams.get("scope")).toBe("instagram_business_basic");
+    expect(url.searchParams.get("scope")).toBe("instagram_business_basic,instagram_business_content_publish");
     expect(url.searchParams.get("response_type")).toBe("code");
     expect(url.searchParams.get("state")).toBe("s");
   });

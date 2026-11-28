@@ -122,6 +122,14 @@ export function canned(purpose: string, t: string): unknown {
         suggestions: [{ scene_number: 3, suggestion: "Add a $20 buffer example", rationale: "Concrete examples aid clarity" }],
       };
     }
+    case "caption":
+      return {
+        captions: [1, 2, 3].map((i) => ({
+          text: `Option ${i}: the one budgeting habit that actually sticks.\nSave this for payday.`,
+          hashtags: ["#budgeting", "#moneytips", `#option${i}`],
+          rationale: `Variant ${i} leads with the core benefit`,
+        })),
+      };
   }
   throw new Error(`no canned output for ${purpose}`);
 }

@@ -96,9 +96,21 @@ export async function GET(request: NextRequest) {
     })
     .select("id")
     .single();
-  if (accountError || !account) {
-    return done("error", accountError?.code === "23505" ? "already_connected" : "save_failed");
+  if (accountError?.code === "23505") {
+    // Reconnecting the SAME account (e.g. to grant the publishing scope): refresh scopes and token.
+    const { data: existing } = await admin.from("social_accounts").select("id, external_account_id").eq("workspace_id", payload.workspaceId).maybeSingle();
+    if (!existing || existing.external_account_id !== connection.externalAccountId) return done("error", "already_connected");
+    const { error: upErr } = await admin.from("social_accounts").update({
+      status: "connected", scopes: connection.scopes, username: connection.username, display_name: connection.displayName,
+      profile_picture_url: connection.profilePictureUrl, account_type: connection.accountType, last_synced_at: new Date().toISOString(),
+      token_refreshed_at: new Date().toISOString(), last_error: null,
+    }).eq("id", existing.id);
+    const { error: credErr } = await admin.from("social_account_credentials").update({
+      encrypted_access_token: encrypted, token_expires_at: connection.expiresAt?.toISOString() ?? null, key_version: version,
+    }).eq("social_account_id", existing.id);
+    return upErr || credErr ? done("error", "save_failed") : done("connected", "reconnected");
   }
+  if (accountError || !account) return done("error", "save_failed");
 
   const { error: credError } = await admin.from("social_account_credentials").insert({
     social_account_id: account.id,

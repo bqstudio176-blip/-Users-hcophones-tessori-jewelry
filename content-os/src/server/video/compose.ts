@@ -22,7 +22,7 @@ export interface RenderPlan {
 
 export const RENDER_PRESETS = {
   draft: { scale: 0.5, preset: "veryfast", crf: 30, audioBitrate: "96k", loudnorm: false },
-  final: { scale: 1, preset: "medium", crf: 20, audioBitrate: "192k", loudnorm: true },
+  final: { scale: 1, preset: "medium", crf: 20, audioBitrate: "128k", loudnorm: true }, // Reels spec: AAC 128 kbps
 } as const;
 
 const f = (n: number) => (Math.round(n * 1000) / 1000).toFixed(3).replace(/\.?0+$/, "") || "0";

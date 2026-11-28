@@ -1,7 +1,8 @@
+import { captionStats } from "@/lib/publish/caption";
 import { checkScriptDuration, type DurationCheck } from "./duration";
 import { maxTranscriptOverlap, ORIGINALITY_MAX_OVERLAP } from "./originality";
 import { containsForbiddenClaim } from "./sanitize";
-import { CRITERION_VALUES, IDEA_KIND_VALUES, type GeneratedScript, type HookBatch, type QualityAssessment, type ResearchBrief, type ScriptEditProposal, type StrategyRecommendations } from "./schemas";
+import { CRITERION_VALUES, IDEA_KIND_VALUES, type GeneratedScript, type HookBatch, type QualityAssessment, type ResearchBrief, type ScriptEditProposal, type StrategyRecommendations, type CaptionBatch } from "./schemas";
 
 /**
  * Domain validation that JSON schemas cannot express. Each validator returns
@@ -159,5 +160,24 @@ export function validateQuality(out: QualityAssessment, sceneCount: number): str
     if (x.scene_number !== null && (x.scene_number < 1 || x.scene_number > sceneCount)) problems.push(`Scene ${x.scene_number} does not exist`);
   }
   if (/\b(will|going to) (go viral|get \d|reach \d)|\bpredict(ed|s)? (views|performance)\b/i.test(out.overall_assessment)) problems.push("Assessment presents scores as performance predictions");
+  return problems;
+}
+
+/** Joins a suggestion into the final caption text (body, blank line, hashtags). */
+export function joinCaption(c: { text: string; hashtags: string[] }): string {
+  return [c.text.trim(), c.hashtags.join(" ")].filter(Boolean).join("\n\n");
+}
+
+export function validateCaptions(out: CaptionBatch): string[] {
+  const problems: string[] = [];
+  if (out.captions.length !== 3) problems.push(`Expected 3 captions, got ${out.captions.length}`);
+  for (const [i, c] of out.captions.entries()) {
+    if (c.text.trim().length < 10) problems.push(`Caption ${i + 1} is too short`);
+    if (c.text.length > 1500) problems.push(`Caption ${i + 1} is longer than 1500 characters`);
+    if (c.hashtags.length > 8) problems.push(`Caption ${i + 1} has more than 8 hashtags`);
+    for (const h of c.hashtags) if (!/^#[\p{L}\p{N}_]{1,60}$/u.test(h)) problems.push(`Invalid hashtag "${h.slice(0, 40)}"`);
+    problems.push(...captionStats(joinCaption(c)).problems.map((p) => `Caption ${i + 1}: ${p}`));
+  }
+  problems.push(...forbidden(out.captions.map((c) => c.text), "A caption"));
   return problems;
 }

@@ -111,3 +111,12 @@ export const QualityAssessment = z.object({
   suggestions: z.array(z.object({ scene_number: z.number().int().nullable(), suggestion: z.string(), rationale: z.string() })),
 });
 export type QualityAssessment = z.infer<typeof QualityAssessment>;
+
+export const CaptionBatch = z.object({
+  captions: z.array(z.object({
+    text: z.string().describe("Caption body without hashtags"),
+    hashtags: z.array(z.string()).describe("3–8 hashtags, each starting with #"),
+    rationale: z.string(),
+  })),
+});
+export type CaptionBatch = z.infer<typeof CaptionBatch>;
