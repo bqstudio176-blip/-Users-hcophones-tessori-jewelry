@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Connections" };
 
 const ERRORS: Record<string, string> = {
   not_configured: "Instagram integration is not configured on this deployment yet (missing Meta app credentials or encryption keys).",
-  already_connected: "This workspace already has a connected Instagram account. Disconnect it first.",
+  already_connected: "This workspace already has a connected Instagram account. To switch accounts, disconnect it first (reconnecting only works for the same account).",
   forbidden: "Only owners and admins can manage connections.",
   denied: "Instagram authorization was cancelled.",
   invalid_state: "The connection attempt expired or could not be verified. Please try again.",
@@ -47,7 +47,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
   return (
     <>
       {error && <Alert tone="danger">{ERRORS[error] ?? "Something went wrong with the connection."}</Alert>}
-      {connected && <Alert tone="success">Instagram account connected.</Alert>}
+      {connected && <Alert tone="success">{connected === "reconnected" ? "Instagram reconnected. Permissions were updated." : "Instagram account connected."}</Alert>}
 
       <Card>
         <CardHeader>
@@ -71,12 +71,13 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
               <div><dt className="text-xs text-fg-subtle">Type</dt><dd className="capitalize text-fg">{account.account_type?.toLowerCase().replace("_", " ") ?? "—"}</dd></div>
               <div><dt className="text-xs text-fg-subtle">Connected</dt><dd className="text-fg">{account.connected_at ? formatDateTime(account.connected_at) : "—"}</dd></div>
               <div><dt className="text-xs text-fg-subtle">Permissions</dt><dd className="text-fg">{account.scopes.join(", ") || "—"}</dd></div>
+              {!account.can_publish && <div className="sm:col-span-2"><Alert tone="warning" title="Publishing not enabled">This connection was made without the publishing permission. Reconnect the same account to enable Publish.</Alert></div>}
               {account.last_error && <div className="sm:col-span-2"><dt className="text-xs text-fg-subtle">Last error</dt><dd className="text-danger">{account.last_error}</dd></div>}
             </dl>
           ) : (
             <p className="text-sm text-fg-muted">
               Connect the Instagram account this workspace creates content for. Content OS will request read-only profile access
-              (<code className="kbd">{INSTAGRAM_SCOPES.join(", ")}</code>). Publishing permissions will be requested when the Publish module launches.
+              (<code className="kbd">{INSTAGRAM_SCOPES.join(", ")}</code>): profile access and permission to publish Reels you schedule in Publish. Nothing is posted without an explicit action in Content OS.
             </p>
           )}
           {!configured && !account && (
@@ -92,9 +93,12 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
         {canManage && (
           <CardFooter>
             {account ? (
-              <form action={disconnectSocialAccount}>
-                <Button type="submit" variant="outline" className="text-danger">Disconnect</Button>
-              </form>
+              <div className="flex flex-wrap gap-2">
+                {configured && <a href="/api/connections/instagram/start?reconnect=1" className={buttonClasses(account.can_publish && account.status === "connected" ? "outline" : "primary")}>Reconnect</a>}
+                <form action={disconnectSocialAccount}>
+                  <Button type="submit" variant="outline" className="text-danger">Disconnect</Button>
+                </form>
+              </div>
             ) : configured ? (
               // Plain link: the route handler performs the redirect to Instagram.
               <a href="/api/connections/instagram/start" className={buttonClasses("primary")}>Connect Instagram</a>

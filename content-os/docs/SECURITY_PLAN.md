@@ -121,3 +121,21 @@ No known critical- or high-severity security flaw remains open in the Phase 2 co
 ### Phase 4 residual risks
 - The Supabase project-wide upload limit must be raised to 1 GB for large files (an operator setting).
 - Rendering is CPU-bound on the worker; heavy concurrent use needs more or larger render workers.
+
+## 11. Phase 5 controls: Publish
+
+| Threat | Control |
+|---|---|
+| Unintended posting | Explicit schedule or approve action only. Approval on by default (D1). Edits after scheduling reset to draft. Cancel until publishing starts. |
+| Duplicate posts | Container id persisted before polling and reused on retry; ambiguous publishes reconciled via container status `PUBLISHED` and recent media not linked to another post; unique `media_id`; one active job per post; idempotent scheduling |
+| Late posts after outages | Missed after 2 h (D6), never auto-posted late |
+| Token exposure | Decrypted only in the worker; sent only in the Authorization header; redacted from errors; attempts log stores sanitised messages only |
+| Revoked or expired access | Meta code 190 → account marked `expired`, publishing stops with a reconnect message; tokens refreshed before expiry |
+| Cross-tenant posting | Scope trigger (project, render, account and cover in the post's workspace); RLS on all tables; RPC role checks for review and schedule |
+| Publishing someone else's media | Only Video Studio renders from user-owned assets can be published; covers are workspace images |
+| Rate limits | Meta's quota checked before every container (`content_publishing_limit`); exhausted quota waits 30 min; cap of 200 open posts per workspace |
+| Signed URL leakage | Render and cover URLs are signed for 2 hours and only handed to Meta |
+
+### Phase 5 residual risks
+- Publishing depends on Meta App Review for non-tester accounts.
+- Reconciliation matches by caption hash and time. If Meta's recent-media list omits the post, it is marked published without a link and the log explains why.

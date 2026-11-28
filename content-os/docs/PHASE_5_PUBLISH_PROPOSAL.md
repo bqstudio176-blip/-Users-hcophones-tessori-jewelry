@@ -1,6 +1,6 @@
 # Phase 5 Proposal — Publish
 
-> **Status: PROPOSAL, awaiting product-owner approval. No code has been written for Phase 5.**
+> **Status: APPROVED on 2026-11-28 with the recommended decisions D1–D7, and IMPLEMENTED.** The [verify] items below were checked against Meta's documentation on 2026-11-28; see §12 for the verified values and the resulting changes.
 > No Phase 5 brief exists. This scope follows the product sequence (… → Video Studio → **Publish** → Analytics), the Phase 1 Instagram connection foundation and the Phase 4 "ready to publish" hand-off. Open decisions are in §10.
 >
 > **Verification note:** Meta's developer documentation (developers.facebook.com) could not be reached from the build environment. Every Instagram API detail below marked **[verify]** comes from prior knowledge of the Instagram Content Publishing API. It must be checked against the current docs before or while implementing. These values will live in one config module so a correction is a one-line change.
@@ -145,3 +145,28 @@ RPCs: `create_publish_post`, `update_publish_post` (resets approval), `submit_fo
 - **Live verification is impossible in this build environment.** The publisher will be built against the documented API with a mock server, as with the Phase 1 OAuth flow.
 - **Documentation access:** allowing `developers.facebook.com` in the session's network (or providing the current specs) would let the [verify] items be confirmed before coding.
 - **Worker availability** directly affects scheduled posts. D6 prevents silently late posts.
+
+## 12. Verification results and implementation notes (added after approval)
+
+These were verified on 2026-11-28 against the Content Publishing guide, the IG User Media reference, Refresh Access Token and Content Publishing Limit. They live in `src/server/publish/config.ts`.
+
+| Item | Verified value | Effect |
+|---|---|---|
+| Host / version | `graph.instagram.com`; current examples use `v27.0` | Graph version bumped from v21.0 everywhere |
+| Permissions | `instagram_business_basic` + `instagram_business_content_publish` | OAuth requests both; reconnecting the same account upgrades scopes |
+| Flow | `POST /{id}/media` (`media_type=REELS`, `video_url`, `caption`, `share_to_feed`, `cover_url` or `thumb_offset`, optional `is_ai_generated`) → `GET /{container}?fields=status_code` → `POST /{id}/media_publish` (`creation_id`) | Implemented as specified |
+| Container status | `IN_PROGRESS`, `FINISHED`, `ERROR`, `EXPIRED`, **`PUBLISHED`**; poll once per minute for at most 5 minutes; containers expire after 24 h | `PUBLISHED` drives no-duplicate reconciliation; 5 polls per attempt |
+| Media URL | Meta cURLs the media from a public server | Short-lived signed Storage URLs (2 h) |
+| Resumable upload | Only for Facebook Login apps | Not used |
+| Rate limit | 100 posts per 24 h (guide) vs `quota_total` 50 (reference) | Read `config.quota_total` from the API; fall back to 50 |
+| Caption | 2,200 characters, 30 hashtags, 20 @ tags | Enforced in the database, server and UI |
+| Reels specs | MP4/MOV with moov first; H.264/HEVC; AAC ≤ 48 kHz, 128 kbps; 23–60 fps; width ≤ 1920; ≤ 25 Mbps; 3 s – 15 min; ≤ 300 MB | Preflight check; Video Studio finals now use 128 kbps AAC and checks flag < 3 s and > 300 MB |
+| Cover photo | JPEG, ≤ 8 MB, 9:16 recommended; `cover_url` overrides `thumb_offset` | Uploaded image covers use the asset's JPEG proxy |
+| Token refresh | `GET /refresh_access_token?grant_type=ig_refresh_token`; token ≥ 24 h old and unexpired; valid 60 days | Worker refreshes about 7 days before expiry |
+| Native scheduling | Not offered for this flow | Content OS schedules on the worker |
+
+**Implementation notes**
+- **Separate `publish_jobs` queue** (`publish`, `token_refresh`) instead of reusing `video_jobs`.
+- **Status model:** draft → pending_approval → scheduled → publishing → published, or failed / canceled / missed. A rejection returns the post to draft with a reason.
+- **Editing a scheduled or submitted post returns it to draft** and cancels the job, so approved content never changes silently.
+- **Policy fix:** migration 1500 also replaces three Phase 4 delete policies. Their subqueries compared against an unqualified `id`, which resolved to the subquery's own table.

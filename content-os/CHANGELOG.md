@@ -2,6 +2,24 @@
 
 All notable changes to Content OS. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.0] — 2026-11-28 — Phase 5: Publish
+
+### Added
+- **Database** (migrations 1400–1500): `caption` agent pricing; publish posts locked to the ready render; append-only attempt log; publish and token-refresh queue; approval workflow with a workspace setting (on by default); scheduling window (10 min – 60 days); `can_publish` and quota columns on accounts; worker RPCs (claim, retry, fail, missed, refresh scan); D7 delete protection.
+- **Instagram publishing** (`src/server/publish`), verified against Meta's docs on 2026-11-28: Graph v27.0 client (container, status, publish, permalink, recent media, quota, token refresh) with error classification and token redaction.
+- **Worker** state machine with missed-slot guard, preflight against Reels specs, persisted containers, status polling, **no-duplicate reconciliation**, retries and automatic token refresh. The worker polls the `publish` queue.
+- **AI caption suggestions** (`caption@1`): 3 options, validated limits, no virality claims, 1 credit only on success.
+- **UI:** Publish overview, month calendar, post composer (live caption counters, AI suggestions, cover frame or image, share to feed, AI label), schedule or submit, review (approve / request changes), cancel, activity timeline. Reconnect on Connections; "Create post" in Video Studio; "Published posts" dashboard tile; navigation enabled.
+- **Tests:** 36 new (441 total), including a stateful fake Meta API.
+- **Docs:** Phase 5 sections across the status, test, schema, architecture, security and API documents; verified facts in `docs/PHASE_5_PUBLISH_PROPOSAL.md` §12.
+
+### Changed
+- Instagram OAuth requests `instagram_business_content_publish`. Reconnecting the same account updates its scopes and token.
+- Video Studio final renders use 128 kbps AAC (Reels spec); new checks for the 3-second minimum and 300 MB maximum.
+
+### Fixed
+- Phase 4 delete policies resolved an unqualified `id` to the subquery's table, so deletions that should have been blocked were not.
+
 ## [0.4.0] — 2026-11-28 — Phase 4: Video Studio
 
 ### Added

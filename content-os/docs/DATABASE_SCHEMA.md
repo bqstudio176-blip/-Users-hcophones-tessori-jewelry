@@ -221,3 +221,42 @@ The `media` bucket allows files up to 1 GB, plus image, audio and `text/plain` (
 ## Privileges
 
 Clients can update only `media_assets.title/tags` and `video_projects.title`, and can delete assets, projects and takes subject to policies. Every other write goes through RPCs. `video_timeline_versions` rejects update and delete even for `service_role`. `script_feedback.target_type` gains `video_render`.
+
+---
+
+# Phase 5 — Publish
+
+Migrations:
+- `20261128001400_publish_enum.sql`: adds the `caption` agent (its own transaction)
+- `20261128001500_publish_schema.sql`: tables, functions, RLS, plus the Phase 4 policy fix
+
+## Changes to existing tables
+
+| Table | Change |
+|---|---|
+| `workspace_settings` | `require_publish_approval boolean default true` (D1). Owner/admin update via the existing policy plus a column grant. |
+| `social_accounts` | `can_publish` (generated: the publish scope is present), `token_refreshed_at`, `publish_quota_used`, `publish_quota_total`, `publish_quota_checked_at` |
+| `ai_agent_pricing` | `caption` = 1 credit (D3) |
+| `video_projects` delete policy | Blocked while a render runs and once a post is publishing or published (D7) |
+| `media_assets` / `voiceover_takes` delete policies | Rewritten with table-qualified columns (fixes the unqualified `id` bug); covers used by posts are also protected |
+
+## New tables
+
+| Table | Purpose / key columns |
+|---|---|
+| `publish_posts` | project, **locked `render_id`** (the ready render when created), account, caption (≤ 2200), `share_to_feed`, `ai_disclosure`, `thumb_offset_ms` or `cover_asset_id` (image), `status` (`publish_status` enum), `scheduled_at` (null = as soon as possible), `requested_at`, submission/approval/rejection fields, `container_id`, `container_created_at`, `media_id` (unique), `permalink` (instagram.com only), `published_at`, `error`, `caption_hash` |
+| `publish_attempts` | Append-only step log: step (preflight, quota, container, status, publish, permalink, reconcile, missed, cancel), outcome, HTTP status, Meta code, sanitised message |
+| `publish_jobs` | Queue for `publish` and `token_refresh` jobs: one active job per post and per account, `run_after` = schedule, retries with backoff, idempotency key |
+
+## Functions (all `SECURITY DEFINER`, `search_path = ''`)
+
+| Function | Caller | Behaviour |
+|---|---|---|
+| `publish_limits()`, `caption_problems(caption)` | any | Limits (2200/30/20, 10 min – 60 days, 2 h grace, 200 open posts); caption check mirrored in TypeScript |
+| `create_publish_post(project)` | member | Requires a project in `ready` status; locks `ready_render_id` |
+| `update_publish_post(post, caption, share, ai, offset, cover)` | member | Before publishing only. Limits and cover frame checked. Scheduled or submitted posts return to draft and their job is cancelled. |
+| `schedule_publish_post(post, at, key)` | owner/admin, or anyone when approval is off | Window check, readiness (connected account with `can_publish`, completed final render), enqueue (idempotent) |
+| `submit_publish_post(post, requested_at)` | member | → `pending_approval` |
+| `review_publish_post(post, approve, reason)` | owner/admin | Approve → scheduled (a past requested time becomes "now"); reject → draft (a reason is required) |
+| `cancel_publish_post(post)` | member | Until publishing starts |
+| `claim_publish_job`, `heartbeat_publish_job`, `log_publish_attempt`, `finish_publish_job`, `fail_publish_job`, `miss_publish_job`, `enqueue_token_refreshes` | service_role | Worker lifecycle. Retryable failures keep the post `publishing`; final failure → `failed`; missed → `missed`; refresh jobs for tokens expiring within 7 days that are at least 24 h old |

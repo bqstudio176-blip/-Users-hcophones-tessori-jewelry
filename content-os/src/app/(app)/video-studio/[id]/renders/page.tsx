@@ -14,6 +14,8 @@ import { formatBytes } from "@/lib/discover/upload";
 import { formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { cancelRender, deleteVideo, markReady, requestRender, setArchived } from "@/server/actions/video";
+import { createPost } from "@/server/actions/publish";
+import Link from "next/link";
 import { signMediaUrls } from "@/server/media-urls";
 import { renderCredits, type CheckReport } from "@/server/video/checks";
 import { VIDEO_JOB_STEPS } from "@/server/video/steps";
@@ -39,6 +41,7 @@ export default async function RendersPage({ params, searchParams }: { params: Pr
   const active = list.find((r) => r.status === "queued" || r.status === "processing");
   const key = randomUUID();
   const latestFinal = list.find((r) => r.kind === "final" && r.status === "completed");
+  const { data: posts } = await supabase.from("publish_posts").select("id, status").eq("project_id", id).neq("status", "canceled").order("created_at", { ascending: false }).limit(5);
 
   return (
     <>
@@ -126,12 +129,22 @@ export default async function RendersPage({ params, searchParams }: { params: Pr
               {active && <p className="text-xs text-fg-muted">A render is in progress.</p>}
             </CardContent>
           </Card>
+          {p.status === "ready" && (
+            <Card>
+              <CardHeader><CardTitle>Publish</CardTitle><CardDescription>This video is ready. Create an Instagram Reel post from the ready render.</CardDescription></CardHeader>
+              <CardContent className="space-y-2">
+                {(posts ?? []).map((x) => <Link key={x.id} href={`/publish/posts/${x.id}`} className="block text-sm text-accent">Open post ({x.status.replace("_", " ")})</Link>)}
+                <form action={createPost}><input type="hidden" name="projectId" value={id} /><Button type="submit" size="sm">{(posts ?? []).length ? "Create another post" : "Create post"}</Button></form>
+              </CardContent>
+            </Card>
+          )}
           {latestFinal && <Card><CardContent className="pt-4 text-xs text-fg-muted">Latest final render: {formatDateTime(latestFinal.created_at)}{latestFinal.timeline_version !== p.timeline_version ? " — the timeline changed since then." : "."}</CardContent></Card>}
           <Card>
             <CardHeader><CardTitle>Manage</CardTitle></CardHeader>
             <CardContent className="flex flex-wrap gap-2">
               <form action={setArchived}><input type="hidden" name="id" value={id} /><input type="hidden" name="archived" value={p.status === "archived" ? "false" : "true"} /><Button type="submit" size="sm" variant="outline">{p.status === "archived" ? "Unarchive" : "Archive"}</Button></form>
               <form action={deleteVideo}><input type="hidden" name="id" value={id} /><Button type="submit" size="sm" variant="ghost" className="text-danger">Delete video</Button></form>
+              <p className="w-full text-xs text-fg-subtle">Videos with published posts can be archived but not deleted.</p>
             </CardContent>
           </Card>
         </aside>

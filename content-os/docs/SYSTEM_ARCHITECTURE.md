@@ -145,3 +145,23 @@ Browser ──upload / recording (RLS-reserved path)──▶ Storage  <ws>/asse
 
 ### Phase 4 deviations
 See docs/PHASE_4_VIDEO_STUDIO_PROPOSAL.md §13.
+
+## 10. Phase 5 additions: Publish
+
+```
+Composer (caption, cover, options) ──update_publish_post──▶ publish_posts (draft)
+   │ schedule (owner/admin or approval off)  ─┐
+   │ submit → review (owner/admin) ───────────┴─▶ scheduled + publish_jobs(run_after = time)
+   ▼
+Worker (WORKER_QUEUES includes "publish"):
+   claim at run_after → missed? (> 2 h late, no container) → preflight (account, token, Reels specs)
+   → quota (content_publishing_limit) → POST /{ig}/media (signed render URL) → persist container id
+   → poll status_code ≤ 5×/attempt → POST /{ig}/media_publish → permalink
+   ambiguous publish → status PUBLISHED? → reconcile with recent media (never re-publish)
+   every 10 min: enqueue_token_refreshes() → GET /refresh_access_token
+```
+
+- **Instagram API with Instagram Login** (`graph.instagram.com`, v27.0). Every Meta-specific value is in `src/server/publish/config.ts`, verified on 2026-11-28.
+- **Scheduling is ours** (the API has no native scheduling for this flow). The worker must run continuously; D6 turns long outages into "missed" posts instead of late ones.
+- **Tokens** are decrypted only in the worker (`TOKEN_ENCRYPTION_KEY_V*` must be set there). Refreshed tokens are re-encrypted with the current key version.
+- **AI caption suggestions** reuse the Phase 3 agent pipeline (`caption@1`, schema plus validator, untrusted-data blocks, credits only on success).

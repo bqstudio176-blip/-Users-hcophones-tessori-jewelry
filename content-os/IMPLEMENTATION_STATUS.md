@@ -324,3 +324,65 @@ _Last updated: 2026-11-28 · Branch: `claude/content-os-phase-1-xyfdxl` · Scope
 9. Start a final render and cancel it while running: it becomes Canceled and credits are refunded.
 10. Edit the script in Script Lab: the video shows "script changed". Review **Update from script** and apply; media is kept.
 11. As another workspace's user, open the video URL: not found.
+
+---
+
+# Phase 5: Publish
+
+_Last updated: 2026-11-28 · Scope: `docs/PHASE_5_PUBLISH_PROPOSAL.md`, approved with decisions D1–D7 as recommended: approval on by default; publishing free; AI caption suggestions at 1 credit; schedule 10 minutes – 60 days ahead; Reels only; posts more than 2 hours late are missed, not posted; published videos cannot be deleted. Meta API facts verified on 2026-11-28._
+
+## Acceptance criteria (from the approved scope)
+
+| # | Criterion | Status | Evidence |
+|---|---|---|---|
+| 1 | Connection upgraded with the publishing scope; reconnect for existing accounts; token refresh | ✅ / 🟡 | Scopes and refresh endpoint unit-tested; refresh job against the DB; reconnect upsert in the callback. Live OAuth not exercised. |
+| 2 | Posts only from "ready" videos, locking the ready render | ✅ | DB tests |
+| 3 | Caption limits, cover (frame or image), share to feed, AI disclosure | ✅ | DB + unit tests; composer exercised in Chromium |
+| 4 | Optional AI caption suggestions, validated, credits only on success | ✅ / 🟡 | Mock-model test (3 captions, 1 credit, virality claims rejected and not charged). Live Claude not exercised. |
+| 5 | Publish now or schedule within the window, in the workspace timezone | ✅ | Window and idempotency DB tests; DST timezone unit tests |
+| 6 | Approval workflow (submit, approve, reject with reason; setting owner/admin only) | ✅ | DB tests |
+| 7 | Publishing pipeline: preflight, quota, container, polling, publish, permalink | ✅ / 🟡 | Fake-Meta worker tests. **Live Instagram publish not possible here.** |
+| 8 | Never publish twice | ✅ | Lost-response tests: applied (reconcile) and not applied (retry reuses the container); same-caption reconcile picks the right media |
+| 9 | Retries, permanent errors, quota, token invalid, missed slots | ✅ | Worker tests (`ERROR`, `EXPIRED`, `IN_PROGRESS`, quota, code 190, missed, Reels spec violation) |
+| 10 | Calendar, history, status timeline | ✅ | Pages compiled; data from real tables; attempts log tested |
+| 11 | Workspace isolation; append-only attempt log; D7 | ✅ | DB tests |
+
+## Features implemented
+
+- **Connection:** publishing scope; **Reconnect** button (same account upgrades scopes and token); "publishing not enabled" warning; quota from Instagram on the Publish page; automatic token refresh (about 7 days before expiry, at least 24 h after the last refresh).
+- **Composer:** caption with live character, hashtag and mention counters; AI suggestions (3, pick one to insert); cover from a video frame (live preview slider) or a workspace image; share-to-feed; AI-content label.
+- **Scheduling and approval:** publish now or at a time in the workspace timezone; owners/admins schedule directly; members submit; owners/admins approve or request changes with a reason; editing a scheduled post returns it to draft; cancel until publishing starts.
+- **Worker:** missed-slot guard, preflight (account, token, Reels specs), quota, signed render URL, persisted container, status polling (≤ 5 per attempt), publish, permalink, reconciliation, retries with backoff, account flagged on revoked tokens.
+- **Screens:** Publish overview (ready videos, approvals, upcoming, drafts, recent, account and quota, approval setting), month calendar, post detail (composer, schedule/approve/cancel, activity timeline). "Create post" from Video Studio; "Published posts" dashboard tile; navigation enabled.
+- **Video Studio alignment:** finals use 128 kbps AAC (Reels spec); checks flag < 3 s and > 300 MB.
+- **Fixed:** three Phase 4 delete policies compared against an unqualified `id` inside subqueries (it resolved to the inner table), so deleting a video during a render and deleting a voiceover take used in a timeline were not blocked. Replaced and covered by tests.
+
+## Not implemented / limitations
+
+- Feed images, carousels, Stories and other platforms (D5); collaborators, location and music tags.
+- Editing or deleting published posts (not offered by the API for this flow).
+- Post insights (Analytics phase); email notifications.
+- There is no percentage progress; status comes from Instagram's reported step.
+
+## Outstanding dependencies (Phase 5)
+
+| Dependency | Needed for | Owner action |
+|---|---|---|
+| Meta app with `instagram_business_content_publish` (Advanced Access via App Review) | Publishing for non-tester accounts | Submit for App Review; add testers meanwhile |
+| Apply migrations 1400–1500 | Publish | `supabase db push` (1400 must run before 1500, in a separate transaction) |
+| `TOKEN_ENCRYPTION_KEY_V*` on the **worker** | Publishing and token refresh | Same values as the web app |
+| A worker running the `publish` queue continuously | Scheduled posts | Deploy the worker; consider a dedicated `WORKER_QUEUES=publish` process |
+| Existing connections reconnect | Publishing scope | Settings → Connections → Reconnect |
+
+## Phase 5 manual acceptance checklist
+
+1. As a Meta app tester, Reconnect Instagram and confirm the Connections page lists `instagram_business_content_publish`.
+2. Mark a Video Studio final render ready → **Create post**. Write a caption with hashtags and check the counters; try 31 hashtags (blocked).
+3. **Suggest captions** (with `ANTHROPIC_API_KEY`): 3 options, 1 credit; insert one and edit it.
+4. Pick a cover frame; save. As a member, **Submit for approval** for tomorrow 09:00 in the workspace timezone; as owner, request changes, then approve.
+5. Owner: schedule another post 15 minutes ahead; edit the caption afterwards and confirm it returned to draft; schedule it again.
+6. Publish now: watch the activity timeline (checks → limit → upload → processing → published) and open the permalink on Instagram.
+7. Stop the worker, schedule a post 10 minutes ahead, restart the worker more than 2 hours later: the post is **Missed** and nothing was posted.
+8. Revoke the app in Instagram settings and publish: the post fails with a reconnect message and the account shows as expired.
+9. Try deleting the published video in Video Studio: blocked; archive works.
+10. Check the calendar month view and the Publish quota card.

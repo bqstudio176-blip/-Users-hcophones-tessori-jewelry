@@ -145,7 +145,7 @@ export async function deleteVideo(fd: FormData): Promise<void> {
   const supabase = await createClient();
   const { data: renders } = await supabase.from("video_renders").select("output_path, srt_path").eq("project_id", id);
   const { data, error } = await supabase.from("video_projects").delete().eq("id", id).select("id");
-  if (error || !data?.length) redirect(`/video-studio/${id}/renders?error=${encodeURIComponent("Only the creator or an owner/admin can delete this video, and not while a render is running.")}`);
+  if (error || !data?.length) redirect(`/video-studio/${id}/renders?error=${encodeURIComponent("Only the creator or an owner/admin can delete this video, not while a render is running, and not once it has been published (archive it instead).")}`);
   const paths = (renders ?? []).flatMap((r) => [r.output_path, r.srt_path]).filter((p): p is string => Boolean(p));
   if (paths.length) await supabase.storage.from("media").remove(paths);
   revalidatePath("/video-studio");

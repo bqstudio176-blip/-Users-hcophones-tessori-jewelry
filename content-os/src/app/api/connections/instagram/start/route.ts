@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 
 const back = (code: string) => new URL(`/settings/connections?error=${code}`, publicEnv.siteUrl);
 
-export async function GET() {
+export async function GET(request: Request) {
   const ctx = await getWorkspaceContext();
   if (!can(ctx.role, "social.manage")) return NextResponse.redirect(back("forbidden"));
 
@@ -22,7 +22,10 @@ export async function GET() {
     .select("id")
     .eq("workspace_id", ctx.workspace.id)
     .maybeSingle();
-  if (existing) return NextResponse.redirect(back("already_connected"));
+  // ?reconnect=1 re-authorizes the connected account (e.g. to grant publishing);
+  // the callback only accepts the same Instagram account in that case.
+  const reconnect = new URL(request.url).searchParams.get("reconnect") === "1";
+  if (existing && !reconnect) return NextResponse.redirect(back("already_connected"));
 
   const { state, nonce } = createOAuthState({ workspaceId: ctx.workspace.id, userId: ctx.user.id }, serverEnv.oauthStateSecret);
   const response = NextResponse.redirect(

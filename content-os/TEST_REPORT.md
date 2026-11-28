@@ -245,3 +245,49 @@ _Run date: 2026-11-28 · Node 22 · PostgreSQL 16 (local throwaway cluster) · f
 - Live Supabase Storage uploads from the browser and signed-URL playback (no live project in this environment).
 - Live Whisper transcription and microphone recording in a real browser session.
 - Pages were compiled and type-checked; the editor was exercised in Chromium through a harness, not through the full app with a live backend.
+
+---
+
+# Phase 5 Test Report: Publish
+
+_Run date: 2026-11-28 · Node 22 · PostgreSQL 16 · Vitest 5.1.1 · Chromium (Playwright)_
+
+## Summary
+
+| Check | Command | Result |
+|---|---|---|
+| Unit + DB tests | `npm test` | ✅ **441 passed, 0 failed** (32 files; 36 new) |
+| Type check | `npx tsc --noEmit` | ✅ no errors |
+| Production build | `npm run build` | ✅ compiled; 3 new Publish routes |
+| Real worker smoke test | `npm run worker` | ✅ starts with the analysis, video and publish queues; scans and claims token-refresh jobs |
+| Composer in a real browser | esbuild bundle + Playwright, server actions stubbed | ✅ counters, limit blocking, AI suggestion insertion, cover frame, save payload; 0 console errors |
+| Meta docs | `curl` of developers.facebook.com | ✅ API facts verified and recorded in `src/server/publish/config.ts` |
+
+## Real vs mocked
+
+| Real | Mocked |
+|---|---|
+| PostgreSQL schema, RLS, RPCs, queue and attempt log | Instagram Graph API (`tests/fixtures/fake-meta.ts`: stateful containers, status sequences, quota, lost responses that did or did not apply, error bodies) |
+| Publish state machine, reconciliation, token refresh logic | Token encryption in worker tests (an identity stand-in; the real AES-GCM vault is covered by Phase 1 tests) |
+| Timezone conversion with real IANA zones | Claude (mock model for caption suggestions) |
+
+## New test files
+
+| File | Tests | Covers |
+|---|---:|---|
+| `tests/db/publish.test.ts` | 12 | Ready-only creation and render locking; caption limits and cover frame range; no direct writes; member submit / owner review with required rejection reason; approval setting owner/admin only and approval-off scheduling; scheduling window and idempotency; edit resets schedule; cancel; `can_publish` gating; worker RPCs service-only; retry keeps "publishing"; final failure; append-only attempts; missed; token refresh queueing without duplicates; isolation; D7; **Phase 4 policy fix** (render in progress, voiceover take in use) |
+| `tests/db/publish-worker.test.ts` | 13 | Happy path (signed URL, REELS params, token only in the header, quota stored, full step log); **lost response that applied → reconciled, published once**; **same caption published before → reconciled to the right media**; lost response not applied → retry reuses the container; `IN_PROGRESS` capped at 5 polls → retry, then `ERROR` → failed; `EXPIRED` → new container; quota exhausted → 30-min wait; code 190 → failed + account expired; missed after grace (no calls to Meta); Reels spec violation; token refresh re-encrypts; Graph error classification and redaction; **AI captions: 3 validated, 1 credit, virality claims rejected and not charged** |
+| `tests/unit/publish-engine.test.ts` | 11 | DST-safe timezone conversion and round trips; caption counting and limits; caption validator and joining; verified config values; container request shape (header token, `cover_url` precedence, `is_ai_generated`); status, publish and quota parsing; error mapping including network failures; refresh endpoint; Reels spec problems; 128 kbps finals and new checks |
+
+## Defects found and fixed during Phase 5
+
+- **Phase 4 RLS policies** (`video_projects`, `media_assets`, `voiceover_takes` delete) compared against an unqualified `id` inside subqueries, so it resolved to the inner table. Deleting a video during a render, and a take used in a timeline, were not blocked. Fixed in migration 1500 with table-qualified columns; regression tests added; all other policies audited.
+- Reconciliation could have matched an older post with the same caption. It now ignores media already linked to another post (caught by the unique `media_id` index in tests).
+- A `publish_posts.render_id` `RESTRICT` foreign key would have blocked cascading project deletes. Changed to `NO ACTION`.
+- A token that cannot be decrypted is now a permanent configuration error instead of being retried.
+- Video Studio final renders used 192 kbps audio; the Reels spec says 128 kbps. Changed.
+
+## Not covered (blockers)
+
+- **A live publish to Instagram** needs a Meta app with the reviewed publishing permission and a professional account.
+- Live OAuth reconnect, live Claude caption suggestions, live Supabase signed URLs fetched by Meta.

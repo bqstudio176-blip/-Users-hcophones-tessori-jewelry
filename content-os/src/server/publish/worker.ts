@@ -85,6 +85,14 @@ export function reelsSpecProblems(stats: PostRow["render_stats"]): string[] {
   return p;
 }
 
+function decryptOrFail(deps: PublishWorkerDeps, payload: string, aad: string): string {
+  try {
+    return deps.decrypt(payload, aad);
+  } catch {
+    throw new Permanent("The stored Instagram token could not be decrypted (check TOKEN_ENCRYPTION_KEY on the worker), or reconnect the account");
+  }
+}
+
 async function log(deps: PublishWorkerDeps, postId: string, step: string, outcome: "ok" | "retry" | "error" | "info", message: string, extra: { http?: number | null; code?: string | null; data?: Record<string, unknown> } = {}) {
   await deps.pool.query("select public.log_publish_attempt($1, $2, $3, $4, $5, $6, $7)", [postId, step, outcome, extra.http ?? null, extra.code ?? null, message.slice(0, 1000), JSON.stringify(extra.data ?? {})]);
 }
@@ -165,7 +173,7 @@ async function publishPost(job: PublishJob, deps: PublishWorkerDeps): Promise<Pu
   if (spec.length) throw new Permanent(spec.join("; "));
   await log(deps, post.id, "preflight", "ok", "Account, token, render and Reels specs checked");
 
-  const token = deps.decrypt(post.encrypted_token, post.workspace_id);
+  const token = decryptOrFail(deps, post.encrypted_token, post.workspace_id);
   const api = deps.publisherFor(token);
   let containerId = post.container_id;
 
@@ -254,7 +262,7 @@ async function refreshAccountToken(job: PublishJob, deps: PublishWorkerDeps): Pr
   );
   const a = rows[0];
   if (!a || a.status !== "connected") throw new Permanent("Account is not connected");
-  const token = deps.decrypt(a.encrypted_access_token, a.workspace_id);
+  const token = decryptOrFail(deps, a.encrypted_access_token, a.workspace_id);
   const fresh = await deps.refreshToken(token);
   const enc = deps.encrypt(fresh.accessToken, a.workspace_id);
   const expires = fresh.expiresIn > 0 ? new Date(Date.now() + fresh.expiresIn * 1000).toISOString() : null;

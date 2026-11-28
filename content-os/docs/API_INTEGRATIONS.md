@@ -82,3 +82,22 @@ Then add it to `DISCOVERY_PROVIDERS` in `registry.ts` and insert a `discovery_so
 - **Supabase Storage:** uploads go straight from the browser to reserved paths. The project's global upload size limit must be at least 1 GB to accept the largest assets (the Free tier caps it at 50 MB).
 - **No external media sources:** no stock libraries, no music catalogue, no downloads from URLs.
 - **Status in this build:** ffmpeg rendering was exercised for real in tests and in a worker smoke run. Whisper was exercised only with mocked HTTP; live Supabase Storage was not exercised.
+
+## Instagram publishing (Phase 5)
+
+Verified against Meta's developer documentation on 2026-11-28 (values in `src/server/publish/config.ts`).
+
+- **API:** Instagram API with Instagram Login, `https://graph.instagram.com/v27.0`, user access token in the `Authorization: Bearer` header.
+- **Permissions:** `instagram_business_basic`, `instagram_business_content_publish`. Advanced Access requires App Review. A professional account is required.
+- **Endpoints used:**
+  - `POST /{ig-user-id}/media`: `media_type=REELS`, `video_url`, `caption`, `share_to_feed`, `cover_url` or `thumb_offset`, `is_ai_generated`
+  - `GET /{container-id}?fields=status_code,status`
+  - `POST /{ig-user-id}/media_publish` with `creation_id`
+  - `GET /{media-id}?fields=permalink,…`
+  - `GET /{ig-user-id}/media` for reconciliation
+  - `GET /{ig-user-id}/content_publishing_limit?fields=quota_usage,config`
+  - `GET /refresh_access_token?grant_type=ig_refresh_token`
+- **Media delivery:** Meta cURLs `video_url` and `cover_url` from a public server, so they are short-lived signed Supabase Storage URLs.
+- **Limits:** caption 2,200 characters, 30 hashtags, 20 @ tags. Reels: MP4/MOV, H.264/HEVC, AAC ≤ 48 kHz, 23–60 fps, width ≤ 1920, ≤ 25 Mbps, 3 s – 15 min, ≤ 300 MB. Covers are JPEG ≤ 8 MB. The publishing quota comes from the API (the docs mention both 50 and 100 per 24 h). Containers expire after 24 h; poll at most once per minute for 5 minutes.
+- **Not available or not used:** native scheduling, resumable uploads (Facebook Login only), deleting or editing published media.
+- **Status in this build:** tested against a fake Meta server. No live publish was possible (no Meta app credentials or reviewed permission in this environment).

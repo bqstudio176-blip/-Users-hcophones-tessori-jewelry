@@ -47,5 +47,12 @@ Every schema or policy change needs a DB test in `tests/db/` that runs queries t
 - Measured facts (durations, loudness, resolution) come from ffprobe/ebur128. Estimated caption timing must be labelled as estimated.
 - Render credits are charged by `request_render` and refunded only by the worker/RPC failure paths (exactly once).
 
+## Publish rules
+- Nothing is published without an explicit schedule, approve or "publish now" action. AI caption suggestions only fill the editor.
+- Never publish twice: persist the container id before polling, reuse it on retry, and reconcile ambiguous outcomes (container `PUBLISHED`, recent media not linked to another post) before any retry.
+- All Meta-specific values live in `src/server/publish/config.ts`. Re-verify against Meta's docs when changing them, and update `IG_DOCS_VERIFIED_AT`.
+- The access token goes only in the Authorization header; never in URLs, logs or `publish_attempts`.
+- Posts more than 2 hours late are marked missed, not posted late (D6).
+
 ## Phase boundary
-Phases 1 (Foundation), 2 (Discover & Analyze), 3 (Script Lab & Creative Intelligence) and 4 (Video Studio) are implemented. **Do not start Phase 5 without explicit authorization.**
+Phases 1 (Foundation), 2 (Discover & Analyze), 3 (Script Lab & Creative Intelligence), 4 (Video Studio) and 5 (Publish) are implemented. **Do not start Phase 6 without explicit authorization.**
