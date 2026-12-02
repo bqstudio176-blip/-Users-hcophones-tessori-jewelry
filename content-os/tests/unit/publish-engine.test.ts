@@ -55,7 +55,7 @@ describe("captions", () => {
 describe("Instagram publisher client", () => {
   it("uses the verified host, version and scopes", () => {
     expect(IG_GRAPH).toEqual({ host: "https://graph.instagram.com", version: "v27.0" });
-    expect(IG_SCOPES).toEqual(["instagram_business_basic", "instagram_business_content_publish"]);
+    expect(IG_SCOPES).toEqual(["instagram_business_basic", "instagram_business_content_publish", "instagram_business_manage_insights"]);
     expect(REELS_SPECS).toMatchObject({ minSeconds: 3, maxSeconds: 900, maxBytes: 300 * 1024 * 1024, maxWidth: 1920 });
   });
 

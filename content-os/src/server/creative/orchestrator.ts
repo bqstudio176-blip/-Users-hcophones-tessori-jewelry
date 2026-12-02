@@ -2,7 +2,7 @@ import type { z } from "zod";
 import { estimateCostUsd } from "@/server/analysis/config";
 import { PermanentError, RetryableError } from "@/server/analysis/errors";
 import { InvalidOutputError, RefusalError, type AnalysisModel, type ContentPart } from "@/server/analysis/ai/provider";
-import { renderPreferences, renderReferences, renderResearchBrief, renderStrategy, retrieveContext, type CreativeContext, type StrategyRow } from "./context";
+import { renderPerformance, renderPreferences, renderReferences, renderResearchBrief, renderStrategy, retrieveContext, type CreativeContext, type StrategyRow } from "./context";
 import { DbError, type CreativeDb } from "./db";
 import { CREATIVE_PROMPT_VERSIONS, CREATIVE_SYSTEM_PROMPTS, type CreativeAgentId } from "./prompts";
 import type { RuleCategory, ScriptFormat } from "./rules/library";
@@ -214,7 +214,7 @@ export async function generateStrategyRecommendations(deps: OrchestratorDeps, st
   const rules = await loadEnabledRules(deps.db, deps.workspaceId);
   const { selected } = selectFor(rules, strategy, ctx, { limit: 12 });
   const { text: rulesText } = renderRules(selected);
-  const sourceIds = new Set(ctx.references.map((r) => r.sourceId));
+  const sourceIds = new Set([...ctx.references.map((r) => r.sourceId), ...ctx.performanceInsights.map((p) => p.sourceId)]);
   let credits = 0;
 
   // Research Agent — only when there is analyzed material to research.
@@ -252,7 +252,7 @@ export async function generateStrategyRecommendations(deps: OrchestratorDeps, st
         `Workspace history and references (source ids R = selected, H = workspace history):\n${renderReferences(ctx.references)}`,
         `Previous scripts in this workspace (titles only): ${ctx.previousScripts.map((s) => untrustedBlock("previous_script", s.id.slice(0, 8), s.title, 200)).join(" ") || "none"}`,
         `Approved workspace preferences:\n${renderPreferences(ctx.preferences)}`,
-        `Recorded performance insights: none available (no analytics data has been recorded).`,
+        `Performance insights measured on this workspace's published Reels (source ids P…; observational, with sample sizes):\n${renderPerformance(ctx.performanceInsights)}`,
         `Selected creative rules:\n${rulesText}`,
       ].join("\n\n"),
     }],
@@ -262,7 +262,8 @@ export async function generateStrategyRecommendations(deps: OrchestratorDeps, st
   credits += result.creditsCharged;
 
   // Map source ids back to real reference ids for storage.
-  const refMap = new Map(ctx.references.map((r) => [r.sourceId, { reference_id: r.referenceId, title: r.title }]));
+  const refMap = new Map<string, Record<string, unknown>>(ctx.references.map((r) => [r.sourceId, { reference_id: r.referenceId, title: r.title }]));
+  for (const p of ctx.performanceInsights) refMap.set(p.sourceId, { performance_insight: p.statement.slice(0, 300), n: p.n });
   await deps.db.insert("generated_ideas", result.data.recommendations.map((r) => ({
     workspace_id: deps.workspaceId,
     project_id: strategy.project_id,
@@ -318,6 +319,7 @@ export async function generateHooks(deps: OrchestratorDeps, input: { strategyId:
         `Research brief:\n${renderResearchBrief(strategy.research_brief)}`,
         `References:\n${renderReferences(ctx.references)}`,
         `Approved workspace preferences:\n${renderPreferences(ctx.preferences)}`,
+        `Performance insights measured on this workspace's published Reels (observational):\n${renderPerformance(ctx.performanceInsights)}`,
         `Selected creative rules:\n${rulesText}`,
       ].filter(Boolean).join("\n\n"),
     }],

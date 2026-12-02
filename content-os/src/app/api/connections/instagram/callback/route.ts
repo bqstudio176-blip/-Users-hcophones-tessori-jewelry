@@ -103,7 +103,7 @@ export async function GET(request: NextRequest) {
     const { error: upErr } = await admin.from("social_accounts").update({
       status: "connected", scopes: connection.scopes, username: connection.username, display_name: connection.displayName,
       profile_picture_url: connection.profilePictureUrl, account_type: connection.accountType, last_synced_at: new Date().toISOString(),
-      token_refreshed_at: new Date().toISOString(), last_error: null,
+      token_refreshed_at: new Date().toISOString(), last_error: null, analytics_paused_reason: null,
     }).eq("id", existing.id);
     const { error: credErr } = await admin.from("social_account_credentials").update({
       encrypted_access_token: encrypted, token_expires_at: connection.expiresAt?.toISOString() ?? null, key_version: version,

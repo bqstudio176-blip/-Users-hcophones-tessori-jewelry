@@ -93,7 +93,7 @@ describe("strategy generation (Research + Strategy agents)", () => {
     const runs = await sql("select agent, status, credits_charged, prompt_version from public.ai_agent_runs where project_id = $1 order by created_at", [projectId]);
     expect(runs.rows).toEqual([
       { agent: "research", status: "succeeded", credits_charged: 1, prompt_version: "research@1" },
-      { agent: "strategy", status: "succeeded", credits_charged: 2, prompt_version: "strategy@1" },
+      { agent: "strategy", status: "succeeded", credits_charged: 2, prompt_version: "strategy@2" },
     ]);
   });
 

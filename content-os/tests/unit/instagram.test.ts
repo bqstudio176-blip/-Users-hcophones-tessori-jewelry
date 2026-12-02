@@ -34,10 +34,10 @@ describe("OAuth state", () => {
 });
 
 describe("authorize URL", () => {
-  it("requests the basic and publishing scopes (Phase 5)", () => {
+  it("requests the basic, publishing and insights scopes", () => {
     const url = new URL(buildAuthorizeUrl({ appId: "123", redirectUri: "https://app.test/cb", state: "s" }));
     expect(url.origin + url.pathname).toBe("https://www.instagram.com/oauth/authorize");
-    expect(url.searchParams.get("scope")).toBe("instagram_business_basic,instagram_business_content_publish");
+    expect(url.searchParams.get("scope")).toBe("instagram_business_basic,instagram_business_content_publish,instagram_business_manage_insights");
     expect(url.searchParams.get("response_type")).toBe("code");
     expect(url.searchParams.get("state")).toBe("s");
   });

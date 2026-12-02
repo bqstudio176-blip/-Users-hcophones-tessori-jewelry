@@ -8,7 +8,8 @@
  * transcription and rendering (claim_video_job) — and Publish jobs —
  * Instagram publishing and token refresh (claim_publish_job). One job at a
  * time per process; scale horizontally by running more processes.
- * WORKER_QUEUES ("analysis,video,publish" by default) dedicates processes.
+ * Also syncs Instagram insights (claim_analytics_job, planned every few minutes).
+ * WORKER_QUEUES ("analysis,video,publish,analytics" by default) dedicates processes.
  * Requires ffmpeg/ffprobe (with libass) and a font such as DejaVu Sans.
  */
 import { hostname } from "node:os";
@@ -21,6 +22,8 @@ import { claimVideoJob, processVideoJob, type VideoWorkerDeps } from "@/server/v
 import { decryptToken, encryptToken } from "@/lib/crypto/token-vault";
 import { InstagramPublisher, refreshLongLivedToken } from "@/server/publish/instagram-api";
 import { claimPublishJob, enqueueTokenRefreshes, processPublishJob, type PublishWorkerDeps } from "@/server/publish/worker";
+import { InsightsClient } from "@/server/analytics/insights-api";
+import { claimAnalyticsJob, planAnalyticsJobs, processAnalyticsJob, type AnalyticsWorkerDeps } from "@/server/analytics/worker";
 
 function required(name: string): string {
   const v = process.env[name];
@@ -54,7 +57,7 @@ async function main() {
       : null,
   };
   const videoDeps: VideoWorkerDeps = { pool, store: deps.store, transcriber: deps.transcriber, workerId, fontsDir: process.env.WORKER_FONTS_DIR ?? null };
-  const queues = new Set((process.env.WORKER_QUEUES ?? "analysis,video,publish").split(",").map((q) => q.trim()));
+  const queues = new Set((process.env.WORKER_QUEUES ?? "analysis,video,publish,analytics").split(",").map((q) => q.trim()));
   const keyFor = (v: number) => process.env[`TOKEN_ENCRYPTION_KEY_V${v}`];
   const keyVersion = Number(process.env.TOKEN_ENCRYPTION_CURRENT_VERSION ?? "1");
   const publishDeps: PublishWorkerDeps = {
@@ -71,6 +74,8 @@ async function main() {
   };
   if (queues.has("publish") && !keyFor(keyVersion)) console.warn("[worker] TOKEN_ENCRYPTION_KEY_V* is not set: publish jobs will fail until it is configured");
   let lastRefreshScan = 0;
+  let lastAnalyticsPlan = 0;
+  const analyticsDeps: AnalyticsWorkerDeps = { pool, workerId, clientFor: (token) => new InsightsClient(token), decrypt: publishDeps.decrypt };
   console.log(`[worker] queues: ${[...queues].join(", ")}`);
   console.log(`[worker] ${workerId} started · transcription: ${deps.transcriber ? "openai whisper-1" : "NOT CONFIGURED"} · AI: ${deps.model ? deps.model.model : "NOT CONFIGURED"}`);
 
@@ -140,6 +145,26 @@ async function main() {
           return "crashed";
         });
         console.log(`[worker] publish job ${pjob.id} → ${outcome} in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+      }
+    }
+    if (!stopping && queues.has("analytics")) {
+      if (Date.now() - lastAnalyticsPlan > 5 * 60_000) {
+        lastAnalyticsPlan = Date.now();
+        await planAnalyticsJobs(pool).then((n) => n && console.log(`[worker] planned ${n} analytics job(s)`)).catch((e) => console.error("[worker] analytics planning failed:", (e as Error).message));
+      }
+      let ajob = null;
+      try {
+        ajob = await claimAnalyticsJob(pool, workerId);
+      } catch (e) {
+        console.error("[worker] analytics claim failed:", (e as Error).message);
+      }
+      if (ajob) {
+        worked = true;
+        const outcome = await processAnalyticsJob(ajob, analyticsDeps).catch((e) => {
+          console.error(`[worker] analytics job ${ajob!.id} crashed:`, (e as Error).message);
+          return "crashed";
+        });
+        console.log(`[worker] analytics ${ajob.kind} job ${ajob.id} → ${outcome}`);
       }
     }
     if (!worked) await new Promise((r) => setTimeout(r, pollMs));

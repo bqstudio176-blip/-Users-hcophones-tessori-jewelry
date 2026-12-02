@@ -1,3 +1,4 @@
+import { loadPerformanceInsights, type PerformanceInsight } from "@/server/analytics/script-lab";
 import type { CreativeDb } from "./db";
 import { detectInjection, untrustedBlock } from "./sanitize";
 import type { ResearchBrief } from "./schemas";
@@ -44,7 +45,8 @@ export interface CreativeContext {
   references: ReferenceContext[];
   previousScripts: { id: string; title: string; hook: string | null }[];
   preferences: { kind: string; scope: string; statement: string }[];
-  performanceInsights: never[]; // Phase 4 (analytics) — none recorded yet
+  /** Phase 6: measured, sample-size-aware insights from published Reels (P1…). */
+  performanceInsights: PerformanceInsight[];
 }
 
 export function terms(...texts: (string | null | undefined)[]): Set<string> {
@@ -152,7 +154,8 @@ export async function retrieveContext(db: CreativeDb, workspaceId: string, strat
     limit: 20,
   });
 
-  return { references, previousScripts, preferences, performanceInsights: [] };
+  const performanceInsights = await loadPerformanceInsights(db, workspaceId).catch(() => []);
+  return { references, previousScripts, preferences, performanceInsights };
 }
 
 /** Renders strategy fields as untrusted user data. */
@@ -199,4 +202,9 @@ export function renderPreferences(prefs: CreativeContext["preferences"]): string
 export function renderResearchBrief(brief: ResearchBrief | null): string {
   if (!brief) return "No research brief (no analyzed references).";
   return untrustedBlock("research_brief", "RB", JSON.stringify(brief), 4000);
+}
+
+export function renderPerformance(insights: PerformanceInsight[]): string {
+  if (insights.length === 0) return "No qualifying performance insights (needs published Reels with 7-day metrics and at least 5 Reels per group).";
+  return insights.map((p) => untrustedBlock("performance_insight", p.sourceId, p.statement, 400)).join("\n");
 }

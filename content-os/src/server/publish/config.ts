@@ -8,7 +8,8 @@ export const IG_DOCS_VERIFIED_AT = "2026-11-28";
 
 export const IG_GRAPH = { host: "https://graph.instagram.com", version: "v27.0" } as const;
 export const IG_PUBLISH_SCOPE = "instagram_business_content_publish";
-export const IG_SCOPES = ["instagram_business_basic", IG_PUBLISH_SCOPE] as const;
+export const IG_INSIGHTS_SCOPE = "instagram_business_manage_insights";
+export const IG_SCOPES = ["instagram_business_basic", IG_PUBLISH_SCOPE, IG_INSIGHTS_SCOPE] as const;
 
 /** Reel specifications (IG User Media reference → Reel Specifications). */
 export const REELS_SPECS = {
