@@ -22,7 +22,7 @@ export const PRIMARY_NAV: NavItem[] = [
   { href: "/video-studio", label: "Video Studio", icon: "videoStudio", status: "available", description: "Turn approved scripts into ready-to-post videos." },
   { href: "/experiments", label: "Experiments", icon: "experiments", status: "coming_soon", description: "A/B test hooks, captions and posting times." },
   { href: "/publish", label: "Publish", icon: "publish", status: "available", description: "Schedule and publish to your connected Instagram account." },
-  { href: "/analytics", label: "Analytics", icon: "analytics", status: "coming_soon", description: "Track performance across everything you ship." },
+  { href: "/analytics", label: "Analytics", icon: "analytics", status: "available", description: "Track performance across everything you ship." },
 ];
 
 export const SECONDARY_NAV: NavItem[] = [

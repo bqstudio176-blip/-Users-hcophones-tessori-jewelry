@@ -260,3 +260,37 @@ Migrations:
 | `review_publish_post(post, approve, reason)` | owner/admin | Approve → scheduled (a past requested time becomes "now"); reject → draft (a reason is required) |
 | `cancel_publish_post(post)` | member | Until publishing starts |
 | `claim_publish_job`, `heartbeat_publish_job`, `log_publish_attempt`, `finish_publish_job`, `fail_publish_job`, `miss_publish_job`, `enqueue_token_refreshes` | service_role | Worker lifecycle. Retryable failures keep the post `publishing`; final failure → `failed`; missed → `missed`; refresh jobs for tokens expiring within 7 days that are at least 24 h old |
+
+---
+
+# Phase 6 — Analytics
+
+Migration: `20261202001600_analytics_schema.sql`
+
+## Changes to existing tables
+
+| Table | Change |
+|---|---|
+| `social_accounts` | `can_read_insights` (generated: insights scope present), `followers_count`, `analytics_synced_at`, `analytics_account_day` (local day of the last daily sync), `analytics_baseline_at`, `analytics_demographics_at`, `analytics_paused_reason` (set on permission errors, cleared on reconnect) |
+| `workspace_settings` | `use_performance_in_script_lab boolean default true` (D4); owner/admin update |
+| `publish_posts` | Trigger `track_published_post`: a post that becomes published with a media id is added to `tracked_media` (first snapshot +1 h) |
+
+## New objects
+
+| Object | Purpose / key columns |
+|---|---|
+| `tracked_media` | One Reel per workspace and `media_id`: `source` (`content_os` / `outside`), `publish_post_id`, permalink, `caption_excerpt` (outside only), `published_at`, `next_snapshot_at`, `last_snapshot_at`, `snapshot_count` |
+| `media_metric_snapshots` | Append-only: `captured_at`, `age_hours`, raw `metrics` jsonb, `unavailable` text[], typed views/reach/likes/comments/saved/shares/reposts/total_interactions/avg & total watch time (ms)/skip_rate |
+| `account_metric_days` | (account, local day): raw jsonb + reach, views, accounts_engaged, total_interactions, likes, comments, shares, saves, follows, unfollows, followers_count; upserted (recent days refreshed) |
+| `audience_snapshots` | Append-only demographics: audience (followers/engaged), breakdown (age/gender/country/city), timeframe, bucket data |
+| `analytics_jobs` | Queue: `media_snapshot`, `account_daily`, `demographics`, `baseline_import`; one active job per media and per (account, kind) |
+| `analytics_post_facts` (view, `security_invoker`) | Tracked media + latest snapshot + creative attributes (script format, hook category, objective, rule ids, render duration, caption length) |
+
+## Functions
+
+| Function | Caller | Behaviour |
+|---|---|---|
+| `analytics_snapshot_ages()`, `analytics_next_snapshot(published_at, last_age)` | any | D2 schedule: 1, 24, 48, 168, 672 h, then weekly to 2160 h (90 days) |
+| `plan_analytics_jobs()` | service_role | Due snapshots; daily account sync at 06:00 workspace time (first sync immediately); weekly demographics and baseline. Only connected accounts that can read insights and are not paused. |
+| `claim_analytics_job`, `finish_analytics_job`, `fail_analytics_job` | service_role | Queue lifecycle. A snapshot that keeps failing moves to its next scheduled time. |
+| `delete_analytics_data(ws)` | owner | Deletes all tracked media, snapshots, account days, audience data and jobs; resets account sync state; audited (D6) |

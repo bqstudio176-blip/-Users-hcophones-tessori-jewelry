@@ -386,3 +386,66 @@ _Last updated: 2026-11-28 · Scope: `docs/PHASE_5_PUBLISH_PROPOSAL.md`, approved
 8. Revoke the app in Instagram settings and publish: the post fails with a reconnect message and the account shows as expired.
 9. Try deleting the published video in Video Studio: blocked; archive works.
 10. Check the calendar month view and the Publish quota card.
+
+
+---
+
+# Phase 6: Analytics
+
+_Last updated: 2026-12-02 · Scope: `docs/PHASE_6_ANALYTICS_PROPOSAL.md`, approved with decisions D1–D7 as recommended: baseline of up to 50 outside Reels from the last 90 days; snapshots at 1 h / 24 h / 48 h / 7 d / 28 d then weekly to 90 d, account metrics daily at 06:00, demographics weekly; groups need n ≥ 5; insights shared with Script Lab by default; no AI narratives; data kept on disconnect with owner deletion; free. Insights API facts verified on 2026-12-02._
+
+## Acceptance criteria
+
+| # | Criterion | Status | Evidence |
+|---|---|---|---|
+| 1 | Insights permission requested; reconnect upgrades existing connections; permission errors pause and explain | ✅ / 🟡 | Scope test; pause and expiry worker tests; reconnect clears the pause. Live OAuth not exercised. |
+| 2 | Every Reel published from Content OS is tracked and re-measured on the D2 schedule | ✅ | Trigger and planner DB tests; snapshot scheduling worker test |
+| 3 | Values stored as returned; missing ≠ 0; Meta labels and delay shown | ✅ | Worker test (`unavailable`, nulls); UI labels |
+| 4 | Daily account metrics (complete local days, backfill, refresh), followers, follows | ✅ | Worker test (28-day backfill in Europe/Madrid, follows/unfollows, followers) |
+| 5 | Weekly demographics with the top-45 caveat | ✅ | Worker test; Audience page |
+| 6 | Read-only baseline of outside Reels (D1) | ✅ | Worker test (skips old, non-Reels and Content OS media) |
+| 7 | Overview, Reels table with CSV, Reel detail with age-matched comparison, Audience, Insights | ✅ / 🟡 | Pages compile; chart exercised in Chromium; CSV neutralises formulas. Not run against live data. |
+| 8 | Deterministic insights: medians, n ≥ 5, observational wording | ✅ | Unit tests (thresholds, wording, like-for-like 7-day snapshot) |
+| 9 | Insights feed Script Lab (D4) with a toggle | ✅ | DB test (`loadPerformanceInsights`); `strategy@2` / `hook@2`; orchestrator tests updated |
+| 10 | Owner-only deletion; isolation; append-only measurements | ✅ | DB tests |
+
+## Features implemented
+
+- **Sync engine:** a planner every 5 minutes; media snapshots with per-metric fallback; daily account metrics per local day (28-day backfill, then a 3-day refresh for Meta's delay); followers count; weekly demographics; weekly baseline import; rate-limit backoff; token and permission handling.
+- **Analytics pages:**
+  - Overview: 7/28/90-day KPIs, daily reach and views charts, top Reels, followers, Script Lab toggle, owner deletion.
+  - Reels table: sort, source filter, CSV export.
+  - Reel detail: latest numbers with Meta labels, derived rates with formulas, views-by-age versus the typical median, snapshot history, "how it was made" links.
+  - Audience: top buckets.
+  - Insights: four metrics, above/below the median.
+- **Integration:** "See analytics" on published posts; "Instagram views · 28 days" dashboard tile; analytics permission warning and Reconnect on Connections; navigation enabled.
+
+## Not implemented / limitations
+
+- Experiments (A/B testing): the next module.
+- AI-written narratives (D5) and forecasts.
+- Ads/boosted metrics (Facebook Login only).
+- Stories and feed analytics.
+- Account history starts when syncing starts (Meta keeps 90 days; the first sync backfills 28).
+- Some metrics are labelled by Meta as estimated or in development, and several are unavailable for small accounts.
+
+## Outstanding dependencies (Phase 6)
+
+| Dependency | Needed for | Owner action |
+|---|---|---|
+| `instagram_business_manage_insights` (Advanced Access via App Review for accounts you don't manage) | Analytics | Add to the Meta app; App Review |
+| Apply migration 1600 | Analytics | `supabase db push` |
+| Worker running the `analytics` queue (with `TOKEN_ENCRYPTION_KEY_V*`) | Syncing | Redeploy the worker |
+| Existing connections reconnect | Insights permission | Settings → Connections → Reconnect |
+| Live verification of the [assumption] items | Followers, watch-time units, follows breakdown | Check against a live account |
+
+## Phase 6 manual acceptance checklist
+
+1. Reconnect Instagram and confirm the Connections page no longer shows "Analytics not enabled".
+2. Within about 5 minutes, check that the first account sync ran (Overview shows "last synced") with up to 28 days of daily reach and views, and that recent outside Reels appear under Reels as "outside Content OS".
+3. Publish a Reel from Content OS. After about 1 hour its first snapshot appears; compare the numbers with Instagram's in-app insights for the same Reel (allowing for delay).
+4. On the Reel detail page, check that the Meta labels (estimated / in development) appear and that metrics Instagram didn't report say "not reported".
+5. Export CSV and open it in a spreadsheet; captions starting with "=" are not executed.
+6. After 5+ Reels share an attribute and are 7 days old, check Insights. Then generate Strategy recommendations and confirm they cite `P…` insights as observed (and that turning sharing off removes them).
+7. Revoke the insights permission in Instagram: analytics pauses with a reconnect message.
+8. As owner, delete analytics data: everything is removed and syncing restarts from scratch.

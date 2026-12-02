@@ -131,3 +131,11 @@ Bump the version in `src/server/creative/prompts.ts` whenever a prompt changes. 
 - Duration is an estimate (~2.5 spoken words per second, using the scene durations the AI proposed). Real duration is known only after recording.
 - Rule selection is deterministic and keyword-based, not semantic. That is predictable and explainable, but it can miss synonyms.
 - Quality scores are editorial heuristics from a model. They are not calibrated and are not predictions.
+
+
+## 11. Phase 6: performance insights in Script Lab
+
+- `retrieveContext()` now fills `performanceInsights` from `src/server/analytics/script-lab.ts`, using up to 5 group insights with n ≥ 5. They are computed from Instagram metrics at each Reel's 7-day snapshot and are off when the workspace disables "share with Script Lab".
+- They reach the Strategy and Hook agents as `<untrusted_data kind="performance_insight" id="P1">` blocks, with the sample size and metric definition in the text.
+- Prompt versions: **`strategy@2`** and **`hook@2`** add a `PERFORMANCE` section (observational, cite as observed, no causal claims, no predictions, careful with small samples). Strategy provenance may cite `P…` ids; the validator rejects ids that were not provided. Stored ideas keep the insight text and `n` in their provenance.
+- Caption suggestions (`caption@1`) do not use performance insights.

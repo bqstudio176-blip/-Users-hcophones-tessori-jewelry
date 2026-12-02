@@ -54,5 +54,11 @@ Every schema or policy change needs a DB test in `tests/db/` that runs queries t
 - The access token goes only in the Authorization header; never in URLs, logs or `publish_attempts`.
 - Posts more than 2 hours late are marked missed, not posted late (D6).
 
+## Analytics rules
+- Store Instagram metrics exactly as returned. A metric Instagram does not return is null/"not reported", never 0. Snapshots are append-only.
+- Show Meta's labels (estimated, in development) and the 48 h delay. Derived values are computed in `src/server/analytics/metrics.ts` and show their formula.
+- Insights are observational: group medians, n ≥ 5, sample sizes shown, no causal or predictive wording. Script Lab receives them only as `P…` sources when the workspace setting allows it.
+- All Meta insights values live in `src/server/analytics/config.ts` (verified 2026-12-02); `[assumption]` items there must be re-checked against live data.
+
 ## Phase boundary
-Phases 1 (Foundation), 2 (Discover & Analyze), 3 (Script Lab & Creative Intelligence), 4 (Video Studio) and 5 (Publish) are implemented. **Do not start Phase 6 without explicit authorization.**
+Phases 1 (Foundation), 2 (Discover & Analyze), 3 (Script Lab & Creative Intelligence), 4 (Video Studio), 5 (Publish) and 6 (Analytics) are implemented. **Do not start Phase 7 without explicit authorization.**

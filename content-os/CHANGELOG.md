@@ -2,6 +2,19 @@
 
 All notable changes to Content OS. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.6.0] — 2026-12-02 — Phase 6: Analytics
+
+### Added
+- **Database** (migration 1600): tracked media (auto-tracked on publish), append-only metric snapshots, daily account metrics, audience snapshots, analytics job queue and planner (D2 schedule, 06:00 local daily sync, weekly demographics/baseline), the `analytics_post_facts` view, owner-only deletion, insights permission and sync state on accounts, Script Lab sharing setting.
+- **Insights sync** (`src/server/analytics`), verified against Meta's docs on 2026-12-02: client with per-metric fallback (missing ≠ 0), worker processors, rate-limit/permission/token handling.
+- **Analytics math:** derived rates with formulas, medians, 7-day like-for-like comparison, age-matched curves, group insights (n ≥ 5, observational wording).
+- **Script Lab loop:** up to 5 qualifying insights as `P…` sources; prompts `strategy@2` and `hook@2`.
+- **UI:** Analytics overview, Reels table with CSV export, Reel detail, Audience, Insights; accessible SVG line chart with tooltip and data table; "See analytics" on published posts; dashboard views tile; Reconnect for the insights permission; navigation enabled.
+- **Tests:** 23 new (464 total) with a fake Insights API.
+
+### Changed
+- Instagram OAuth also requests `instagram_business_manage_insights`. Reconnecting clears a paused analytics state.
+
 ## [0.5.0] — 2026-11-28 — Phase 5: Publish
 
 ### Added

@@ -52,6 +52,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
     supabase.from("profiles").select("id, full_name, email").in("id", [p.created_by, p.submitted_by, p.approved_by].filter(Boolean) as string[]),
   ]);
   const tz = settings?.timezone && isValidTimeZone(settings.timezone) ? settings.timezone : "UTC";
+  const { data: tracked } = p.status === "published" ? await supabase.from("tracked_media").select("id").eq("publish_post_id", id).maybeSingle() : { data: null };
   const project = (Array.isArray(p.video_projects) ? p.video_projects[0] : p.video_projects) as { id: string; title: string } | null;
   const render = (Array.isArray(p.video_renders) ? p.video_renders[0] : p.video_renders) as { output_path: string | null; duration_seconds: number } | null;
   const urls = await signMediaUrls([render?.output_path, ...(images ?? []).map((i) => i.thumbnail_path)]);
@@ -80,6 +81,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
       {p.status === "published" && (
         <Alert tone="success" className="mb-4" title="Published">
           {p.permalink ? <a href={p.permalink} target="_blank" rel="noopener noreferrer" className="underline">View on Instagram</a> : "Published to Instagram (link not available yet)."}
+          {tracked && <> · <Link href={`/analytics/posts/${tracked.id}`} className="underline">See analytics</Link></>}
           {p.published_at && <> · {formatInZone(p.published_at, tz)}</>}
         </Alert>
       )}

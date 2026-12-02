@@ -82,6 +82,7 @@ export interface SocialAccount {
   last_synced_at: string | null;
   last_error: string | null;
   can_publish: boolean;
+  can_read_insights: boolean;
   token_refreshed_at: string | null;
   publish_quota_used: number | null;
   publish_quota_total: number | null;

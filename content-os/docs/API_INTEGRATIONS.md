@@ -101,3 +101,20 @@ Verified against Meta's developer documentation on 2026-11-28 (values in `src/se
 - **Limits:** caption 2,200 characters, 30 hashtags, 20 @ tags. Reels: MP4/MOV, H.264/HEVC, AAC ≤ 48 kHz, 23–60 fps, width ≤ 1920, ≤ 25 Mbps, 3 s – 15 min, ≤ 300 MB. Covers are JPEG ≤ 8 MB. The publishing quota comes from the API (the docs mention both 50 and 100 per 24 h). Containers expire after 24 h; poll at most once per minute for 5 minutes.
 - **Not available or not used:** native scheduling, resumable uploads (Facebook Login only), deleting or editing published media.
 - **Status in this build:** tested against a fake Meta server. No live publish was possible (no Meta app credentials or reviewed permission in this environment).
+
+## Instagram insights (Phase 6)
+
+Verified against Meta's Insights guide, IG Media Insights and IG User Insights references on 2026-12-02 (values in `src/server/analytics/config.ts`).
+
+- **Permission:** `instagram_business_manage_insights`. Standard Access covers accounts you own or manage and have added to the app; Advanced Access (App Review) covers others.
+- **Media:** `GET /{media-id}/insights?metric=views,reach,likes,comments,saved,shares,reposts,total_interactions,ig_reels_avg_watch_time,ig_reels_video_view_total_time,reels_skip_rate` (lifetime).
+  - `impressions` is deprecated for media after 2024-07-02 and is not used.
+  - Data can be delayed up to 48 h and is stored by Meta for up to 2 years.
+  - An empty set means unavailable.
+- **Account:** `GET /{ig-user-id}/insights?period=day&metric_type=total_value&since&until` for reach, views, accounts_engaged, total_interactions, likes, comments, shares and saves. `follows_and_unfollows` uses `breakdown=follow_type` and is not returned under 100 followers. Meta stores user metrics for 90 days.
+- **Demographics:** `follower_demographics` and `engaged_audience_demographics` with `period=lifetime`, `timeframe=last_30_days`, `breakdown` age/gender/country/city. Only the top 45 buckets are returned.
+- **Assumptions handled defensively:**
+  - `followers_count` on the user node
+  - watch times in milliseconds
+  - the follow_type breakdown keys for follows/unfollows
+- **Status in this build:** tested against a fake Insights API. No live insights were read; that needs a connected professional account with the permission.

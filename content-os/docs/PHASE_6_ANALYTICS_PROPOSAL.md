@@ -1,6 +1,6 @@
 # Phase 6 Proposal — Analytics
 
-> **Status: PROPOSAL, awaiting product-owner approval. No code has been written for Phase 6.**
+> **Status: APPROVED on 2026-12-02 with the recommended decisions D1–D7, and IMPLEMENTED.** See §12 for implementation notes.
 > No Phase 6 brief exists. This scope follows the product sequence (… → Publish → **Analytics**). It closes the loop opened in Phase 3, where Script Lab's `performanceInsights` was deliberately left empty because no real performance data existed. Open decisions are in §10.
 >
 > **Instagram facts below were verified on 2026-12-02** against Meta's Insights guide, the IG Media Insights reference and the IG User Insights reference. Anything not stated there is marked **[assumption]**.
@@ -152,3 +152,13 @@ Analytics overview, posts table, post analytics detail, audience, insights. Plus
 - **Meta data quality:** delays of up to 48 h; several Reels metrics are labelled in development or estimated; account metrics have a 90-day window at Meta; some metrics are missing under 100 followers. The UI surfaces all of these.
 - **Small samples:** a new workspace will have few posts; insights stay "not enough data" until groups reach 5.
 - **Live verification is impossible in this build environment.** The sync engine will be built against the verified documentation with a fake API, as with Publish.
+
+## 12. Implementation notes (added after approval)
+
+- **Values as returned:** every snapshot stores Meta's raw values (`metrics` jsonb) plus typed columns, and lists the metrics Meta did not return (`unavailable`). Missing values show as "not reported", never 0.
+- **Per-metric fallback:** if Meta rejects the combined metric list (code 100), each metric is requested on its own. If no metric is available at all, the Reel stops being tracked (for example because it was deleted).
+- **Account days:** only complete local days are stored. The first sync backfills 28 days; later syncs re-fetch the last 3 days because of Meta's 48-hour delay. Daily reach is shown as a daily average, because daily reach values cannot be added up into unique reach.
+- **Insights compare Reels at their 7-day snapshot** (like for like). Groups need n ≥ 5; ratios are group median ÷ workspace median; wording is checked to be observational.
+- **Script Lab:** up to 5 qualifying insights become `P1…` sources. `strategy@2` and `hook@2` explain how to use them without causal claims; strategy provenance may cite them, and the validator accepts only provided ids.
+- **[assumption] items, handled defensively:** watch times are in milliseconds; `followers_count` on the user node; the `follow_type` breakdown of `follows_and_unfollows` (FOLLOWER = follows, NON_FOLLOWER = unfollows).
+- **Charts:** single-axis SVG with a hover tooltip and a data table, built in-house (no new dependency). Reach and views are separate charts, never dual-axis.

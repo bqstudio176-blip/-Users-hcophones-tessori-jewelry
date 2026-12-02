@@ -71,13 +71,14 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
               <div><dt className="text-xs text-fg-subtle">Type</dt><dd className="capitalize text-fg">{account.account_type?.toLowerCase().replace("_", " ") ?? "—"}</dd></div>
               <div><dt className="text-xs text-fg-subtle">Connected</dt><dd className="text-fg">{account.connected_at ? formatDateTime(account.connected_at) : "—"}</dd></div>
               <div><dt className="text-xs text-fg-subtle">Permissions</dt><dd className="text-fg">{account.scopes.join(", ") || "—"}</dd></div>
+              {!account.can_read_insights && <div className="sm:col-span-2"><Alert tone="warning" title="Analytics not enabled">Reconnect the same account to grant the insights permission used by Analytics.</Alert></div>}
               {!account.can_publish && <div className="sm:col-span-2"><Alert tone="warning" title="Publishing not enabled">This connection was made without the publishing permission. Reconnect the same account to enable Publish.</Alert></div>}
               {account.last_error && <div className="sm:col-span-2"><dt className="text-xs text-fg-subtle">Last error</dt><dd className="text-danger">{account.last_error}</dd></div>}
             </dl>
           ) : (
             <p className="text-sm text-fg-muted">
               Connect the Instagram account this workspace creates content for. Content OS will request read-only profile access
-              (<code className="kbd">{INSTAGRAM_SCOPES.join(", ")}</code>): profile access and permission to publish Reels you schedule in Publish. Nothing is posted without an explicit action in Content OS.
+              (<code className="kbd">{INSTAGRAM_SCOPES.join(", ")}</code>): profile access, permission to publish Reels you schedule in Publish, and read access to insights for Analytics. Nothing is posted without an explicit action in Content OS.
             </p>
           )}
           {!configured && !account && (
@@ -94,7 +95,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
           <CardFooter>
             {account ? (
               <div className="flex flex-wrap gap-2">
-                {configured && <a href="/api/connections/instagram/start?reconnect=1" className={buttonClasses(account.can_publish && account.status === "connected" ? "outline" : "primary")}>Reconnect</a>}
+                {configured && <a href="/api/connections/instagram/start?reconnect=1" className={buttonClasses(account.can_publish && account.can_read_insights && account.status === "connected" ? "outline" : "primary")}>Reconnect</a>}
                 <form action={disconnectSocialAccount}>
                   <Button type="submit" variant="outline" className="text-danger">Disconnect</Button>
                 </form>

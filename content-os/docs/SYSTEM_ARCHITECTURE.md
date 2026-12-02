@@ -165,3 +165,23 @@ Worker (WORKER_QUEUES includes "publish"):
 - **Scheduling is ours** (the API has no native scheduling for this flow). The worker must run continuously; D6 turns long outages into "missed" posts instead of late ones.
 - **Tokens** are decrypted only in the worker (`TOKEN_ENCRYPTION_KEY_V*` must be set there). Refreshed tokens are re-encrypted with the current key version.
 - **AI caption suggestions** reuse the Phase 3 agent pipeline (`caption@1`, schema plus validator, untrusted-data blocks, credits only on success).
+
+## 11. Phase 6 additions: Analytics
+
+```
+publish_posts → (trigger) tracked_media ──┐            Worker (WORKER_QUEUES includes "analytics")
+baseline import (weekly) ─────────────────┤   every 5 min: plan_analytics_jobs()
+                                          ▼
+                                 analytics_jobs ──claim──▶ media_snapshot  → GET /{media}/insights
+                                                           account_daily   → GET /{ig}/insights (per local day, total_value)
+                                                           demographics    → GET /{ig}/insights (lifetime, last_30_days, breakdowns)
+                                                           baseline_import → GET /{ig}/media (Reels, ≤ 90 days)
+                                 media_metric_snapshots / account_metric_days / audience_snapshots
+                                          │
+              analytics_post_facts (view) ├─▶ Analytics UI (overview, Reels, detail, audience, insights, CSV)
+                                          └─▶ Script Lab performanceInsights (P…) → strategy@2 / hook@2
+```
+
+- **Meta's numbers only;** missing ≠ 0. Labels (estimated, in development) and the 48 h delay are surfaced in the UI.
+- **Insights** are pure functions (`metrics.ts`): medians at the 7-day snapshot, groups with n ≥ 5, observational wording.
+- **Charts** are server-rendered pages with a small client SVG line chart (hover tooltip, data table), single axis.

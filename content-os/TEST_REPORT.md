@@ -291,3 +291,46 @@ _Run date: 2026-11-28 · Node 22 · PostgreSQL 16 · Vitest 5.1.1 · Chromium (P
 
 - **A live publish to Instagram** needs a Meta app with the reviewed publishing permission and a professional account.
 - Live OAuth reconnect, live Claude caption suggestions, live Supabase signed URLs fetched by Meta.
+
+
+---
+
+# Phase 6 Test Report: Analytics
+
+_Run date: 2026-12-02 · Node 22 · PostgreSQL 16 · Vitest 5.1.1 · Chromium (Playwright)_
+
+## Summary
+
+| Check | Command | Result |
+|---|---|---|
+| Unit + DB tests | `npm test` | ✅ **464 passed, 0 failed** (35 files; 23 new) |
+| Type check | `npx tsc --noEmit` | ✅ no errors |
+| Production build | `npm run build` | ✅ compiled; 5 Analytics routes plus the CSV API route |
+| Real worker smoke test | `WORKER_QUEUES=analytics npm run worker` | ✅ plans and claims all four job kinds; test data's fake tokens fail with the expected clear message |
+| Chart in a real browser | esbuild + Playwright | ✅ gaps for missing values, tooltip shows "not available", legend for two series; 0 console errors |
+| Meta docs | `curl` of developers.facebook.com | ✅ metrics, periods, limits and permission verified |
+
+## Real vs mocked
+
+| Real | Mocked |
+|---|---|
+| PostgreSQL schema, trigger, planner, queue, RLS, `security_invoker` view | Instagram Insights API (stateful fake: per-metric support, failures, demographics, recent media) |
+| Timezone day boundaries (Europe/Madrid) and insight math | Token decryption in worker tests (identity stand-in) |
+
+## New test files
+
+| File | Tests | Covers |
+|---|---:|---|
+| `tests/db/analytics.test.ts` | 8 | Publish → tracked media (+1 h), outside → Content OS conversion without duplicates; planner (snapshots, first daily sync, demographics, baseline, no duplicates); **06:00 local-time rule across timezones**; no jobs without the insights scope or when paused; failing snapshot moves on; append-only snapshots and the facts view with creative attributes; isolation of all tables and the view; Script Lab toggle (owner/admin); owner-only deletion |
+| `tests/db/analytics-worker.test.ts` | 7 | Snapshot stores values as returned, unavailable metrics null (not 0), next snapshot at +24 h, token only in the header; **per-metric fallback**; permission error pauses analytics, code 190 marks the account expired; 28-day backfill of complete local days with follows/unfollows/followers, then a refresh of recent days only; demographics buckets; baseline import filters; **Script Lab insights from groups of 5+ at the 7-day snapshot, observational wording, toggle respected** |
+| `tests/unit/analytics-engine.test.ts` | 8 | Value parsing (`values` / `total_value` / breakdowns, missing → null); verified metric set (no `impressions`) and labels; client request shape; derived rates with missing inputs; medians; buckets and local times; group insights (threshold, exact wording, no causal verbs, single-group dimensions skipped); 7-day settled snapshots; age-matched medians |
+
+## Defects found and fixed during Phase 6
+
+- Code 10 (permission) was initially in the per-metric fallback list, which would have stopped tracking Reels instead of pausing analytics. Removed; permission errors now pause.
+- Chart markers drawn on every point made long series look dashed. Markers now show only for short series or the hovered point.
+
+## Not covered (blockers)
+
+- Live Instagram insights (needs a professional account connected with `instagram_business_manage_insights`).
+- The three [assumption] items in `src/server/analytics/config.ts` must be confirmed against live responses.

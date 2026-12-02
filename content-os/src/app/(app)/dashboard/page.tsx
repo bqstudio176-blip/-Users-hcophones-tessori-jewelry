@@ -30,7 +30,7 @@ export default async function DashboardPage() {
   const canManage = can(ctx.role, "settings.update");
 
   // All reads go through the user's RLS-scoped client.
-  const [settingsRes, membersRes, subRes, creditsRes, txnRes, socialRes, auditRes, invitesRes, scriptsRes, videosRes, postsRes] = await Promise.all([
+  const [settingsRes, membersRes, subRes, creditsRes, txnRes, socialRes, auditRes, invitesRes, scriptsRes, videosRes, postsRes, viewsRes] = await Promise.all([
     supabase.from("workspace_settings").select("*").eq("workspace_id", wsId).maybeSingle(),
     supabase.from("workspace_members").select("user_id", { count: "exact", head: true }).eq("workspace_id", wsId),
     supabase.from("subscriptions").select("*, plan:plans(*)").eq("workspace_id", wsId).maybeSingle(),
@@ -52,7 +52,10 @@ export default async function DashboardPage() {
     supabase.from("scripts").select("id", { count: "exact", head: true }).eq("workspace_id", wsId),
     supabase.from("video_projects").select("id", { count: "exact", head: true }).eq("workspace_id", wsId),
     supabase.from("publish_posts").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).eq("status", "published"),
+    supabase.from("account_metric_days").select("views").eq("workspace_id", wsId).gte("day", new Date(Date.now() - 28 * 86400_000).toISOString().slice(0, 10)),
   ]);
+  const views28 = (viewsRes.data ?? []).filter((d) => d.views !== null);
+  const views28Total = views28.length ? views28.reduce((n, d) => n + Number(d.views), 0) : null;
 
   const firstError = [settingsRes, membersRes, subRes, creditsRes, txnRes, socialRes, auditRes].find((r) => r.error)?.error;
   if (firstError) throw new Error(`Dashboard query failed: ${firstError.message}`);
@@ -208,9 +211,9 @@ export default async function DashboardPage() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Content production</CardTitle>
-            <CardDescription>Scripts written, videos produced and Reels published from Content OS.</CardDescription>
+            <CardDescription>Scripts written, videos produced, Reels published and how they perform.</CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-3">
+          <CardContent className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Link href="/script-lab" className="rounded-md border border-line p-4 hover:border-line-strong">
               <p className="text-xs text-fg-muted">Scripts</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums text-fg">{scriptsRes.count ?? 0}</p>
@@ -220,6 +223,11 @@ export default async function DashboardPage() {
               <p className="text-xs text-fg-muted">Videos</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums text-fg">{videosRes.count ?? 0}</p>
               <Badge className="mt-3" tone="success">Available</Badge>
+            </Link>
+            <Link href="/analytics" className="rounded-md border border-line p-4 hover:border-line-strong">
+              <p className="text-xs text-fg-muted">Instagram views · 28 days</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-fg">{views28Total === null ? "—" : views28Total.toLocaleString("en-US")}</p>
+              <p className="mt-3 text-xs text-fg-subtle">{views28Total === null ? "Enable Analytics to see this" : "Reported by Instagram"}</p>
             </Link>
             <Link href="/publish" className="rounded-md border border-line p-4 hover:border-line-strong">
               <p className="text-xs text-fg-muted">Published posts</p>

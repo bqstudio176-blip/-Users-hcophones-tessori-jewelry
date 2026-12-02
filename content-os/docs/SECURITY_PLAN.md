@@ -139,3 +139,14 @@ No known critical- or high-severity security flaw remains open in the Phase 2 co
 ### Phase 5 residual risks
 - Publishing depends on Meta App Review for non-tester accounts.
 - Reconciliation matches by caption hash and time. If Meta's recent-media list omits the post, it is marked published without a link and the log explains why.
+
+## 12. Phase 6 controls: Analytics
+
+| Threat | Control |
+|---|---|
+| Misleading numbers | Raw values stored as returned; missing metrics marked unavailable, not 0; Meta's estimate/in-development labels and delay shown; derived formulas shown |
+| Over-claiming from small samples | n ≥ 5 per group, medians, sample sizes in every statement; no causal or predictive wording (tested); Script Lab receives insights as cited observations only |
+| Cross-tenant data | RLS on all tables; `security_invoker` view; jobs and RPCs workspace-scoped |
+| Token handling | Same as Publish: decrypted only in the worker, Authorization header only, redacted errors; code 190 marks the account expired; permission errors pause analytics until reconnect |
+| CSV injection | Export neutralises cells starting with `= + - @` and quotes all values |
+| Data retention / deletion | Owner can delete all analytics data (audited); disconnecting stops syncing (D6); demographics are aggregate buckets only |
