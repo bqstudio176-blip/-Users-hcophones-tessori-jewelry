@@ -3,7 +3,7 @@ import { cpus } from 'node:os';
 import path from 'node:path';
 import { bundle } from '@remotion/bundler';
 import { renderMedia, renderStill, selectComposition } from '@remotion/renderer';
-import { mixProject } from '../engines/audio/mix.js';
+import { mixProject } from '../audio-studio/mixing/audio-mixer.js';
 import { exec } from '../utilities/exec.js';
 import type { Project } from '../utilities/project.js';
 import { missingFrames } from './blender.js';

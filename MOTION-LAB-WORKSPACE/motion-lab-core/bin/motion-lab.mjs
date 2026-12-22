@@ -9,7 +9,13 @@ const HELP = `motion-lab <command> [project]   (run inside a brand project)
   validate [project]                Brand, isolation, asset and timeline checks
   blender <project> [--shot id]     Render 3D shots; resumes where it stopped
           [--frames 0,40] [--scale 0.5] [--samples 16] [--force]  (--frames writes tests to renders/tests)
-  audio <project>                   Synthesise and mix stems and master
+  providers                         What can generate voice, music and effects right now
+  narrate <project> [--seeds 1,2,3] Record the script, check it, and set every scene's length from it
+          [--take n]                Use an earlier take
+          [--from file --speaker "Name" --authorization text]   Use a person's own recording
+  music <project> [--force]         Compose or generate the score from its brief
+  effects <project> [--force]       Fetch effects when the provider is external
+  audio <project>                   Mix voice, music, effects and ambience
   still <project> --frame n [--scene id] [--scale 0.5]
   preview <project> [--scene id]    Fast half-size render
   master <project>                  Full-quality master for client review
@@ -19,7 +25,7 @@ const HELP = `motion-lab <command> [project]   (run inside a brand project)
 
 const { values: o, positionals: [cmd, id, extra] } = parseArgs({
   allowPositionals: true,
-  options: Object.fromEntries(['shot', 'frames', 'scale', 'samples', 'scene', 'frame', 'by', 'note'].map((k) => [k, { type: 'string' }]).concat([['force', { type: 'boolean' }], ['help', { type: 'boolean' }]])),
+  options: Object.fromEntries(['shot', 'frames', 'scale', 'samples', 'scene', 'frame', 'by', 'note', 'seeds', 'take', 'from', 'speaker', 'authorization'].map((k) => [k, { type: 'string' }]).concat([['force', { type: 'boolean' }], ['help', { type: 'boolean' }]])),
 });
 const say = (...a) => console.log(...a);
 const print = (findings) => findings.forEach((f) => say(`  ${f.level.toUpperCase().padEnd(8)} ${f.check}: ${f.message}${f.where ? `  [${f.where}]` : ''}`));
@@ -56,6 +62,10 @@ const withSession = async (p, fn, scene) => {
 const main = async () => {
   if (!cmd || o.help) return say(HELP);
   if (cmd === 'validate') return void check(id);
+  if (cmd === 'providers') {
+    for (const p of Object.values(ml.providers)) { const s = await p.status(); say(`${s.ready ? 'READY  ' : 'MISSING'} ${p.id.padEnd(11)} ${p.capabilities.join(', ').padEnd(30)} ${s.detail}`); }
+    return;
+  }
   if (!id) throw new Error(`"${cmd}" needs a project id\n\n${HELP}`);
   const p = ml.loadProject(ml.findBrandRoot(), id);
   const { spec } = p;
@@ -78,6 +88,16 @@ const main = async () => {
       }
       return;
     }
+    case 'narrate': {
+      if (o.from && !(o.speaker && o.authorization)) throw new Error('A recording needs --speaker and --authorization: whose voice it is and who allowed its use');
+      const r = await ml.narrate(p, {
+        seeds: o.seeds?.split(',').map(Number), take: o.take && Number(o.take), log: say,
+        from: o.from && { file: path.resolve(o.from), speaker: o.speaker, authorization: o.authorization },
+      });
+      return say(r, '\nScene lengths changed: update blender/shots.json before rendering 3D.');
+    }
+    case 'music': return say((await ml.produceMusic(p, o.force)) ?? 'The current score already matches the brief and the timeline');
+    case 'effects': return say(await ml.produceEffects(p, o.force));
     case 'audio': return say(await ml.mixProject(p));
     case 'still': {
       check(id);
@@ -99,6 +119,10 @@ const main = async () => {
       const hash = ml.productionHash(p);
       const { audio } = await withSession(p, (s) => ml.renderFilm(s, { profile: 'master', output: reviewFile, onProgress: progress() }));
       await inspect(p, reviewFile, audio);
+      const heard = await ml.audioQuality(p, reviewFile, audio);
+      say('Audio quality:', heard.pass ? 'PASS' : 'FAIL', heard.facts);
+      print(heard.findings);
+      if (!heard.pass) throw new Error('Audio quality control failed: ' + heard.report);
       writeFileSync(stamp, hash);
       await ml.contactSheet(reviewFile, reviewFile.replace(/mp4$/, 'sheet.png'));
       return say(reviewFile);

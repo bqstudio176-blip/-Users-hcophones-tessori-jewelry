@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import time
+import unicodedata
 
 import bpy
 
@@ -31,6 +32,42 @@ class Context:
         self.duration = self.frames / self.fps
         self.scene = bpy.context.scene
         self.builders, self.rigs, self.library = builders, rigs, library
+
+    def word(self, text, nth=1, end=False):
+        """Second at which the narrator says a word, counted from the start of the shot."""
+        def plain(v):
+            v = unicodedata.normalize("NFD", v.lower())
+            return "".join(c for c in v if c.isalnum())
+        hits = [w for w in job["words"] if plain(w["text"]) == plain(text)]
+        if len(hits) < nth:
+            raise KeyError(f'the narration of this shot does not say "{text}" {nth} time(s)')
+        return hits[nth - 1]["end" if end else "start"]
+
+    def font(self, role, weight=None, italic=False):
+        """Path of an approved font file, by the brand's own role name."""
+        try:
+            family = job["fonts"][role]
+        except KeyError:
+            raise KeyError(f'"{role}" is not a font role of this brand ({", ".join(job["fonts"])})') from None
+        for f in job["faces"]:
+            if f["family"] == family and f["style"] == ("italic" if italic else "normal") and weight in (None, f["weight"]):
+                return f["file"]
+        raise KeyError(f"{family} {weight} {'italic' if italic else ''} has no font file")
+
+    def emission(self, color, strength, label=None):
+        """Light-emitting surface. Returns the material and the socket that sets its strength."""
+        mat = library.surface("satin", self.hex(color), label=label or f"light {color}")
+        node = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        node.inputs["Base Color"].default_value = (0, 0, 0, 1)
+        node.inputs["Emission Color"].default_value = self.linear(color)
+        node.inputs["Emission Strength"].default_value = strength
+        return mat, node.inputs["Emission Strength"]
+
+    def animate(self, target, attr, fn):
+        """fn(seconds) -> value, for light energies, sockets and curve factors."""
+        for f in range(-1, self.frames + 1):
+            setattr(target, attr, fn(f / self.fps))
+            target.keyframe_insert(attr, frame=f)
 
     def hex(self, name):
         try:

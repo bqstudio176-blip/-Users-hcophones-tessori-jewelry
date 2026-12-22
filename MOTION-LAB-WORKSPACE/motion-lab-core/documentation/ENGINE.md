@@ -19,7 +19,9 @@ Each scene is also its own composition, so it can be previewed alone.
 | 3D, Blender | `BlenderShot` plays frames rendered by `motion-lab blender` |
 | Compositing | `Scrim`, `Vignette`, `Grain`, `DirectionalBlur`, `Grade`, `CameraMotionBlur`, `Trail` |
 | Transitions | `whip`, `wipe`, `iris`, `slats`, `push`, `dissolve`, or `null` for a cut. Projects can add their own |
-| Sound | `whoosh swipe pop click tick impact riser type shutter`, ambience, voice, music, ducking, stems |
+| Sound | Narration, score, effects, ducking, mastering, quality control. See `AUDIO.md` |
+| 3D props | `phone`, `camera_lens` (working iris), `studio_lamp`, `stool`, `tripod`, `sign` (lit letters in the brand font), `lathe`, `tube` |
+| Shot timing | Shots with `scenes` take their length from the storyboard; `ctx.word()`, `ctx.animate()`, `ctx.emission()`, `ctx.font()` |
 
 ## Blender or Three.js
 Blender (Cycles) for products, metal, glass, soft shadow and depth of field. Three.js when the 3D must

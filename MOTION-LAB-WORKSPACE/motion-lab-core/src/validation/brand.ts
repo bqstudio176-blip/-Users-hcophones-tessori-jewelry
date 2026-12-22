@@ -137,11 +137,28 @@ export const validateProject = (root: string, id: string, config: unknown, syste
   };
   for (const s of spec.scenes) for (const t of s.techniques) if (DECISIONS[t]) decide(t, DECISIONS[t]);
   if (spec.scenes.some((s) => s.audio.length)) decide('sound effects', 'motion.audio.sfx');
-  if (spec.audio.tracks.some((t) => t.kind === 'music')) decide('music', 'motion.audio.music');
+  if (spec.audio.music || spec.audio.tracks.some((t) => t.kind === 'music')) decide('music', 'motion.audio.music');
+
+  // Narration is a decision about the film. A silent film must be silent on purpose.
+  if (!spec.narration) add('warning', 'narration', 'Nobody decided whether this film needs a narrator: set "narration" in project.json');
+  else if (spec.narration.required) {
+    if (!spec.scenes.some((s) => s.voiceOver) && !spec.audio.tracks.some((t) => t.kind === 'voice')) add('error', 'narration', 'Narration is required but no scene has a voiceOver');
+    for (const s of spec.scenes) {
+      if (s.voiceOver && !s.voiceOver.timing) add('error', 'narration', `Scene "${s.id}" has a line but no recording. Run: motion-lab narrate ${id}`);
+      const missing = (['visualConcept', 'primaryElement', 'secondaryElements', 'soundDesign', 'implementation'] as const).filter((k) => !s[k]);
+      if (missing.length) add('error', 'storyboard', `Scene "${s.id}" does not define ${missing.join(', ')}`);
+      // Reading and listening to the same sentence at once is what makes a film feel like slides.
+      const words = (t: string): string[] => t.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+      const [spoken, shown] = [words(s.voiceOver?.text ?? ''), words(s.copy.join(' '))];
+      if (spoken.length > 4 && shown.filter((w) => spoken.includes(w)).length / spoken.length > 0.7) add('warning', 'storyboard', `Scene "${s.id}" prints most of what the voice already says`);
+    }
+    const still = spec.scenes.filter((s) => s.techniques.every((t) => t === 'kinetic-typography'));
+    for (const s of still) add('warning', 'storyboard', `Scene "${s.id}" relies on type alone`);
+  }
 
   const voice = at(c, 'voice_tone') as { avoid?: string[]; emojis?: boolean } | undefined;
   const norm = (s: string) => s.toLowerCase().replace(/[….]+/g, '').replace(/\s+/g, ' ').trim();
-  for (const s of spec.scenes) for (const text of s.copy) {
+  for (const s of spec.scenes) for (const text of [...s.copy, ...(s.voiceOver ? [s.voiceOver.text] : [])]) {
     for (const bad of voice?.avoid ?? []) {
       const b = norm(bad).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       if (new RegExp(`(^|[^\\p{L}])${b}($|[^\\p{L}])`, 'u').test(norm(text))) add('error', 'voice', `Scene "${s.id}" uses avoided wording "${bad}"`);

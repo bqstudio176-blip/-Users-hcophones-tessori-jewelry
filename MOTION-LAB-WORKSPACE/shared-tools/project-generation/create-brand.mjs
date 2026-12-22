@@ -17,8 +17,8 @@ const workspace = fileURLToPath(new URL('../../', import.meta.url));
 const core = path.join(workspace, 'motion-lab-core');
 const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' });
 
-/** Rebuilding deletes dist/, which another running command may be reading: only do it when sources changed. */
-const newest = (dir) => readdirSync(dir, { recursive: true }).reduce((m, f) => Math.max(m, statSync(path.join(dir, f)).mtimeMs), 0);
+/** Rebuilding deletes dist/, which another running command may be reading: only do it when sources changed. JSON schemas are build output. */
+const newest = (dir) => readdirSync(dir, { recursive: true }).filter((f) => !f.endsWith('.schema.json')).reduce((m, f) => Math.max(m, statSync(path.join(dir, f)).mtimeMs), 0);
 const isBuilt = () => existsSync(path.join(core, 'dist', 'node.js')) && newest(path.join(core, 'src')) <= newest(path.join(core, 'dist'));
 
 const packCore = (vendor) => {

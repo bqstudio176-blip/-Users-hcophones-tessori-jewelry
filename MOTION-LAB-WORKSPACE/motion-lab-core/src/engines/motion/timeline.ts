@@ -33,7 +33,8 @@ export const resolveTimeline = (spec: ProductionSpec): Timeline => {
       throw new Error(`Scene "${scene.id}" is ${scene.durationInFrames}f but its transitions need ${overlapIn + overlapOut}f`);
     }
     for (const cue of scene.audio) {
-      if (cue.frame >= scene.durationInFrames) throw new Error(`Scene "${scene.id}": ${cue.sound} cue at ${cue.frame}f is outside the scene`);
+      const frame = cueFrame(scene, cue, spec.fps);
+      if (frame < 0 || frame >= scene.durationInFrames) throw new Error(`Scene "${scene.id}": ${cue.sound} cue at ${frame}f is outside the scene`);
     }
     const from = cursor - overlapIn;
     const placed = { scene, from, end: from + scene.durationInFrames, overlapIn, overlapOut };
@@ -43,3 +44,20 @@ export const resolveTimeline = (spec: ProductionSpec): Timeline => {
   });
   return { scenes, durationInFrames: cursor };
 };
+
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+/**
+ * Second at which a word is spoken, from the start of the scene. `nth` picks a repeated word;
+ * "hazlo#2" does the same inside project.json. Throws rather than guess when it is not there.
+ */
+export const wordTime = (scene: SceneSpec, word: string, nth = 1): { start: number; end: number } => {
+  const [w, n] = word.split('#') as [string, string?];
+  const words = scene.voiceOver?.timing?.words;
+  if (!words) throw new Error(`Scene "${scene.id}" has no measured narration. Run: motion-lab narrate`);
+  const hit = words.filter((x) => plain(x.text) === plain(w))[(n ? Number(n) : nth) - 1];
+  if (!hit) throw new Error(`Scene "${scene.id}": the narration does not say "${word}"`);
+  return hit;
+};
+export const cueFrame = (scene: SceneSpec, cue: SceneSpec['audio'][number], fps: number) =>
+  cue.word ? Math.round(wordTime(scene, cue.word).start * fps) + cue.frame : cue.frame;

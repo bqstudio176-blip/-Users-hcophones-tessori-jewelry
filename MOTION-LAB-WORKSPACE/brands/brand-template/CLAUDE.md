@@ -19,11 +19,11 @@ Never fill a gap with an invention, a default, or another client's identity.
   client has said, in this conversation, that they approve this version.
 
 ## Pipeline
-1. Brand context. 2. Brief. 3. Concept. 4. Storyboard in `project.json`. 5. Art direction.
+1. Brand context. 2. Brief. 3. Concept. 4. Storyboard and narration script in `project.json`; `narrate` before animating. 5. Art direction.
 6. Assets. 7. Scenes. 8. Animation. 9. `preview`. 10. `master`, which runs quality control; look at the
 contact sheet too. 11. The client reviews `OUTPUT/previews/`. 12. `approve`, then `final`.
 13. Delivery from `OUTPUT/final/`.
 
 Copy `TEMPLATES/production` to start one. Commands: `npx motion-lab --help`.
 Choose the technique each scene needs. Do not carry a formula from one video to the next.
-Engine reference: `node_modules/@motion-lab/core/documentation/ENGINE.md`.
+Engine reference: `node_modules/@motion-lab/core/documentation/ENGINE.md` and `AUDIO.md`.

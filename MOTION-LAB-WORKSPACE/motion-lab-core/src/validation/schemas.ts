@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { HEX } from '../utilities/color.js';
+import { MusicBriefSchema, WordSchema } from '../audio-studio/schemas/schemas.js';
 
 const Colour = z.looseObject({
   name: z.string().min(1),
@@ -85,14 +86,37 @@ export const TECHNIQUES = [
 const Text = z.string().min(1);
 const Frames = z.int().min(0);
 
+export const SOUNDS = [
+  'whoosh', 'swipe', 'pop', 'click', 'tick', 'impact', 'riser', 'type', 'shutter',
+  'topple', 'rattle', 'ring', 'servo', 'blades', 'lamp', 'touch', 'heart',
+] as const;
+
 const Cue = z.object({
-  sound: z.enum(['whoosh', 'swipe', 'pop', 'click', 'tick', 'impact', 'riser', 'type', 'shutter']),
-  /** Scene-local frame at which the sound's hit point lands. */
-  frame: Frames,
+  sound: z.enum(SOUNDS),
+  /** Scene-local frame at which the sound's hit point lands. With `word`, an offset from that word. */
+  frame: z.int(),
+  /** Anchors the cue to a spoken word, so it follows the voice if the narration changes. */
+  word: z.string().optional(),
   gainDb: z.number().max(6).default(0),
   pan: z.number().min(-1).max(1).default(0),
   /** What on screen this sound belongs to. A cue with no reason should not exist. */
   reason: Text,
+  /** Description for external sound generators. */
+  prompt: z.string().optional(),
+  /** Uses this recording instead of the built-in instrument. */
+  file: z.string().optional(),
+});
+
+export const VoiceOverSchema = z.object({
+  text: Text,
+  /** How to say it. */
+  direction: Text,
+  /** Frames of picture before the first word and after the last one. */
+  lead: Frames,
+  tail: Frames,
+  /** Written by `motion-lab narrate` from the recording itself. */
+  /** `offset`: scene seconds minus recording seconds. */
+  timing: z.object({ offset: z.number(), clipStart: z.number(), clipEnd: z.number(), words: z.array(WordSchema) }).nullable().default(null),
 });
 
 export const SceneSchema = z.object({
@@ -114,6 +138,13 @@ export const SceneSchema = z.object({
     params: z.record(z.string(), z.union([z.string(), z.number()])).default({}),
   }).nullable(),
   audio: z.array(Cue),
+  voiceOver: VoiceOverSchema.nullable().default(null),
+  /** Storyboard fields that narrated productions must fill in. */
+  visualConcept: Text.optional(),
+  primaryElement: Text.optional(),
+  secondaryElements: z.array(Text).optional(),
+  soundDesign: Text.optional(),
+  implementation: Text.optional(),
   rendering: z.record(z.string(), z.unknown()).default({}),
 });
 export type SceneSpec = z.infer<typeof SceneSchema>;
@@ -144,7 +175,12 @@ export const ProductionSchema = z.object({
   width: z.int().positive().multipleOf(2),
   height: z.int().positive().multipleOf(2),
   fps: z.union([z.literal(24), z.literal(25), z.literal(30), z.literal(50), z.literal(60)]),
+  /** Whether this film needs a narrator. Decided for every film, never assumed. */
+  narration: z.object({ required: z.boolean(), reason: Text }).nullable().default(null),
   audio: z.object({
+    voice: z.object({ provider: Text }).nullable().default(null),
+    music: z.object({ provider: Text, seed: z.int().default(1), brief: MusicBriefSchema }).nullable().default(null),
+    sfx: z.object({ provider: Text }).default({ provider: 'designer' }),
     tracks: z.array(Track),
     /** Overrides the brand's loudness target. Requires a reason. */
     loudness: z.object({ lufs: z.number(), reason: Text }).nullable().default(null),

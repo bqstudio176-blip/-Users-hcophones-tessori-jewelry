@@ -1,6 +1,6 @@
 {
   "name": "@motion-lab/core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Brand-neutral hybrid 2D/3D video production engine",
   "private": true,
   "license": "UNLICENSED",
@@ -25,11 +25,12 @@
     "dist",
     "bin",
     "blender/**/*.py",
+    "speech/*.py",
     "CLAUDE.md",
     "documentation"
   ],
   "scripts": {
-    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json && node scripts/write-schemas.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test tests/unit/*.test.mjs",
     "test:integration": "node --test --test-timeout=600000 tests/integration/*.test.mjs"
@@ -49,9 +50,11 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remotion": "4.0.551",
-    "three": "0.188.0"
+    "three": "0.188.0",
+    "@elevenlabs/elevenlabs-js": "2.85.0"
   },
   "devDependencies": {
+    "@elevenlabs/elevenlabs-js": "2.85.0",
     "@expo-google-fonts/inter": "0.4.3",
     "@types/node": "^22.0.0",
     "@types/react": "19.3.4",
@@ -61,5 +64,10 @@
     "remotion": "4.0.551",
     "three": "0.188.0",
     "typescript": "7.1.2"
+  },
+  "peerDependenciesMeta": {
+    "@elevenlabs/elevenlabs-js": {
+      "optional": true
+    }
   }
 }

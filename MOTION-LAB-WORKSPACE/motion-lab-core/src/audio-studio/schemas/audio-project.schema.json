@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "assets": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "voice",
+              "music",
+              "sfx",
+              "ambience"
+            ]
+          },
+          "request": {
+            "type": "string",
+            "minLength": 1
+          },
+          "selected": {
+            "type": "string",
+            "minLength": 1
+          },
+          "takes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "provenance": {
+                  "type": "object",
+                  "properties": {
+                    "provider": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "model": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "voiceId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "method": {
+                      "type": "string",
+                      "enum": [
+                        "text-to-speech",
+                        "voice-design",
+                        "music-generation",
+                        "sound-generation",
+                        "composition",
+                        "synthesis",
+                        "recording",
+                        "mock"
+                      ]
+                    },
+                    "generatedAt": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "license": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "commercialUse": {
+                      "type": "string",
+                      "enum": [
+                        "allowed",
+                        "unverified",
+                        "prohibited"
+                      ]
+                    },
+                    "restrictions": {
+                      "type": "string"
+                    },
+                    "attribution": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "syntheticVoice": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "provider",
+                    "model",
+                    "voiceId",
+                    "method",
+                    "generatedAt",
+                    "license",
+                    "commercialUse",
+                    "restrictions",
+                    "attribution",
+                    "syntheticVoice"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "file",
+                "sha256",
+                "provenance"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "request",
+          "selected",
+          "takes"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "assets"
+  ],
+  "additionalProperties": false
+}

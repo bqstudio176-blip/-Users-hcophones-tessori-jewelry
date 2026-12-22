@@ -44,7 +44,7 @@ export const listProjects = (root: string) => {
 export const productionHash = (p: Project): string => {
   const h = createHash('sha256');
   const files = [...walk(p.dir), ...walk(path.join(p.root, 'BRAND')).filter((f) => f.endsWith('.json')), ...walk(path.join(p.root, 'ASSETS')), path.join(p.root, 'package.json')]
-    .filter((f) => path.basename(f) !== 'APPROVAL.json' && statSync(f).isFile());
+    .filter((f) => path.basename(f) !== 'APPROVAL.json' && !/[\\/]audio[\\/](mixing|reports|sound-effects[\\/]effects-manifest)/.test(f) && statSync(f).isFile());
   for (const f of files) h.update(path.relative(p.root, f)).update('\0').update(readFileSync(f)).update('\0');
   return h.digest('hex');
 };

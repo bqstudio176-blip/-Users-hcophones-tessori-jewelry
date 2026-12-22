@@ -1,4 +1,4 @@
-export * from './engines/audio/mix.js';
+export * from './audio-studio/index.js';
 export * from './engines/audio/synth.js';
 export * from './engines/motion/timeline.js';
 export * from './rendering/approval.js';

@@ -4,7 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { z } from 'zod';
-import { resolveBrandSystem } from '../validation/schemas.js';
+import { resolveTimeline } from '../engines/motion/timeline.js';
+import { FontManifestSchema, resolveBrandSystem } from '../validation/schemas.js';
 import { exec } from '../utilities/exec.js';
 import { readJson, type Project } from '../utilities/project.js';
 
@@ -28,7 +29,12 @@ export const ShotSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   /** Python file in the project's blender/ folder, exposing build(ctx). */
   script: z.string().regex(/^[\w-]+\.py$/),
-  frames: z.int().positive(),
+  /** Length in frames. Leave it out and name `scenes` to take it from the storyboard. */
+  frames: z.int().positive().optional(),
+  /** Consecutive scenes this shot covers. Gives the script the time of every spoken word. */
+  scenes: z.array(z.string()).optional(),
+  /** Renders smaller and enlarges with Lanczos. 1 is full size. */
+  resolution: z.number().min(0.5).max(1).default(1),
   samples: z.int().positive().default(64),
   noiseThreshold: z.number().positive().default(0.02),
   /** ACCURATE denoises the guide passes too; FAST is enough when they are already clean. */
@@ -37,6 +43,18 @@ export const ShotSchema = z.object({
   motionBlur: z.boolean().default(true),
   params: z.record(z.string(), z.unknown()).default({}),
 });
+
+/** Length and spoken words of a shot, both from the storyboard, so 3D cannot fall out of step with the voice. */
+const timing = (p: Project, s: z.infer<typeof ShotSchema>) => {
+  if (!s.scenes) { if (!s.frames) throw new Error(`Shot "${s.id}" needs frames or scenes`); return { frames: s.frames, words: [] }; }
+  const placed = s.scenes.map((id) => { const x = resolveTimeline(p.spec).scenes.find((q) => q.scene.id === id); if (!x) throw new Error(`Shot "${s.id}" covers an unknown scene "${id}"`); return x; });
+  const start = placed[0]!.from;
+  return {
+    frames: placed.at(-1)!.end - start,
+    words: placed.flatMap((x) => x.scene.voiceOver?.timing?.words.map((w) => ({ text: w.text, start: w.start + (x.from - start) / p.spec.fps, end: w.end + (x.from - start) / p.spec.fps })) ?? []),
+  };
+};
+export const shotFrames = (p: Project, s: z.infer<typeof ShotSchema>) => timing(p, s).frames;
 
 export interface ShotOptions { scale?: number; samples?: number; frames?: number[]; force?: boolean; outDir?: string; log?: (l: string) => void }
 
@@ -47,15 +65,19 @@ export const renderShot = async (p: Project, shotId: string, o: ShotOptions = {}
   const shot = shots.find((s) => s.id === shotId);
   if (!shot) throw new Error(`Shot "${shotId}" not in blender/shots.json (${shots.map((s) => s.id).join(', ')})`);
   const system = resolveBrandSystem(readJson(path.join(p.root, 'BRAND', 'BRAND_CONFIG.json')));
+  const manifest = path.join(p.root, 'ASSETS', 'fonts', 'fonts.json');
+  const faces = existsSync(manifest) ? FontManifestSchema.parse(readJson(manifest)).faces.map((f) => ({ ...f, file: path.join(p.root, f.file) })) : [];
   const out = o.outDir ?? path.join(p.renders, '3d', shotId);
   mkdirSync(out, { recursive: true });
+  const { frames, words } = timing(p, shot);
+  const scale = o.scale ?? shot.resolution;
   const job = {
     script: path.join(p.dir, 'blender', shot.script), core: CORE_BLENDER, out,
     source: o.outDir ? null : path.join(p.renders, '3d', `${shotId}.blend`),
-    width: spec(p.spec.width, o.scale), height: spec(p.spec.height, o.scale), fps: p.spec.fps,
-    frameCount: shot.frames, only: o.frames ?? null, force: o.force ?? false,
+    width: spec(p.spec.width, scale), height: spec(p.spec.height, scale), fps: p.spec.fps,
+    frameCount: frames, words, only: o.frames ?? null, force: o.force ?? false,
     samples: o.samples ?? shot.samples, noiseThreshold: shot.noiseThreshold, prefilter: shot.prefilter,
-    transparent: shot.transparent, motionBlur: shot.motionBlur, palette: system.palette, params: shot.params,
+    transparent: shot.transparent, motionBlur: shot.motionBlur, palette: system.palette, faces, fonts: Object.fromEntries(Object.entries(system.fonts).map(([k, f]) => [k, f.family])), params: shot.params,
   };
   const jobFile = path.join(out, 'job.json');
   writeFileSync(jobFile, JSON.stringify(job, null, 2));
@@ -71,6 +93,6 @@ export const missingFrames = (p: Project): { shot: string; missing: number[] }[]
   return z.array(ShotSchema).parse(readJson(file)).map((s) => {
     const dir = path.join(p.renders, '3d', s.id);
     const have = new Set(existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.png') && statSync(path.join(dir, f)).size > 0) : []);
-    return { shot: s.id, missing: Array.from({ length: s.frames }, (_, i) => i).filter((i) => !have.has(`${String(i).padStart(4, '0')}.png`)) };
+    return { shot: s.id, missing: Array.from({ length: shotFrames(p, s) }, (_, i) => i).filter((i) => !have.has(`${String(i).padStart(4, '0')}.png`)) };
   }).filter((s) => s.missing.length);
 };
