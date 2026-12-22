@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.motion-lab/
+__pycache__/
+*.tgz
+.DS_Store
+# Each brand is an independent, private repository. It is never stored in this one.
+brands/*
+!brands/brand-template/
+!brands/README.md

@@ -1,0 +1,20 @@
+{
+  "meta": { "schema": "motion_lab.brand_config", "version": "1.0", "brand_id": "{{BRAND_ID}}", "client_isolation": true },
+  "general": { "brand_name": "{{BRAND_NAME}}", "sector": {{SECTOR}}, "mission": null, "vision": null },
+  "color_palette": { "status": "unknown", "active_for_video": null, "forbidden": [] },
+  "typography": {},
+  "logo": { "status": "unknown", "files": [], "rules": [] },
+  "personality": { "confirmed": [], "proposed": [] },
+  "voice_tone": { "avoid": [], "preferred": [] },
+  "audience": { "status": "unknown", "segments": [] },
+  "art_direction": { "style": [], "graphic_elements": [] },
+  "motion": {
+    "output": null,
+    "audio": { "music": "unknown", "sfx": "unknown" },
+    "safe_area_px": null,
+    "transitions": { "allowed": [], "forbidden": [] },
+    "three_d": { "status": "unknown" },
+    "particles": { "status": "unknown" }
+  },
+  "restrictions": []
+}

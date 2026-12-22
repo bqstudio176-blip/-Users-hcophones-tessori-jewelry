@@ -1,0 +1,73 @@
+{
+  "name": "@motion-lab/core",
+  "version": "0.2.0",
+  "description": "Brand-neutral hybrid 2D/3D video production engine",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    }
+  },
+  "bin": {
+    "motion-lab": "bin/motion-lab.mjs"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "blender/**/*.py",
+    "speech/*.py",
+    "CLAUDE.md",
+    "documentation"
+  ],
+  "scripts": {
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json && node scripts/write-schemas.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test tests/unit/*.test.mjs",
+    "test:integration": "node --test --test-timeout=600000 tests/integration/*.test.mjs"
+  },
+  "dependencies": {
+    "@react-three/fiber": "9.8.2",
+    "@remotion/bundler": "4.0.551",
+    "@remotion/motion-blur": "4.0.551",
+    "@remotion/paths": "4.0.551",
+    "@remotion/renderer": "4.0.551",
+    "@remotion/three": "4.0.551",
+    "flubber": "0.4.2",
+    "gsap": "3.15.1",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.551",
+    "three": "0.188.0",
+    "@elevenlabs/elevenlabs-js": "2.85.0"
+  },
+  "devDependencies": {
+    "@elevenlabs/elevenlabs-js": "2.85.0",
+    "@expo-google-fonts/inter": "0.4.3",
+    "@types/node": "^22.0.0",
+    "@types/react": "19.3.4",
+    "@types/three": "0.188.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.551",
+    "three": "0.188.0",
+    "typescript": "7.1.2"
+  },
+  "peerDependenciesMeta": {
+    "@elevenlabs/elevenlabs-js": {
+      "optional": true
+    }
+  }
+}

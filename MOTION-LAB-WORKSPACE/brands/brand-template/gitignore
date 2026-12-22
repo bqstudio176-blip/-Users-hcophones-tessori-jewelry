@@ -1,0 +1,8 @@
+node_modules/
+.motion-lab/
+PROJECTS/*/renders/
+OUTPUT/previews/*
+!OUTPUT/previews/.gitkeep
+.DS_Store
+__pycache__/
+*.blend1
