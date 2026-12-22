@@ -1,0 +1,29 @@
+{
+  "id": "my-video",
+  "brandId": "{{BRAND_ID}}",
+  "title": "Working title",
+  "outputName": "my-video",
+  "objective": "What the viewer should understand, feel or do",
+  "audience": "Who it is for",
+  "copySource": "Where the wording comes from",
+  "width": 1080, "height": 1920, "fps": 30,
+  "audio": { "tracks": [], "loudness": null },
+  "scenes": [
+    {
+      "id": "opening",
+      "durationInFrames": 90,
+      "narrativeObjective": "What this scene says",
+      "visualObjective": "What the viewer sees that proves it",
+      "techniques": ["motion-graphics"],
+      "copy": [],
+      "assets": [],
+      "composition": "Layout, focal point, safe areas",
+      "camera": "Movement and why",
+      "lighting": "Source, direction, mood",
+      "animation": "What moves, when, with which feel",
+      "typography": "Roles and hierarchy",
+      "transitionOut": null,
+      "audio": []
+    }
+  ]
+}

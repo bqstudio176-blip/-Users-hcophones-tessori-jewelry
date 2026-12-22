@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"], "jsx": "react-jsx", "types": [],
+    "strict": true, "skipLibCheck": true, "resolveJsonModule": true, "noEmit": true
+  },
+  "include": ["PROJECTS/*/src", "TEMPLATES/*/src"]
+}

@@ -1,0 +1,6 @@
+{
+  "permissions": {
+    "ask": ["Bash(npx motion-lab approve:*)", "Bash(motion-lab approve:*)"],
+    "deny": ["Read(../**)", "Edit(../**)"]
+  }
+}
