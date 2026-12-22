@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,6 +57,23 @@ const timing = (p: Project, s: z.infer<typeof ShotSchema>) => {
 };
 export const shotFrames = (p: Project, s: z.infer<typeof ShotSchema>) => timing(p, s).frames;
 
+/**
+ * Rendering resumes by keeping finished frames, which is only right if they show the same shot.
+ * When its timing, words, look or script changed, the old frames are cleared. They can always be rendered again.
+ */
+export const clearStaleFrames = (out: string, job: Record<string, unknown>, sources: string[]) => {
+  const { only: _only, force: _force, ...look } = job;
+  const hash = createHash('sha256').update(JSON.stringify(look));
+  for (const f of sources) hash.update(readFileSync(f));
+  const stamp = hash.digest('hex');
+  const file = path.join(out, 'frames.sha256');
+  const frames = readdirSync(out).filter((f) => /^\d{4}\.png$/.test(f));
+  const stale = frames.length > 0 && (!existsSync(file) || readFileSync(file, 'utf8') !== stamp);
+  if (stale) for (const f of frames) rmSync(path.join(out, f));
+  writeFileSync(file, stamp);
+  return stale ? frames.length : 0;
+};
+
 export interface ShotOptions { scale?: number; samples?: number; frames?: number[]; force?: boolean; outDir?: string; log?: (l: string) => void }
 
 export const renderShot = async (p: Project, shotId: string, o: ShotOptions = {}) => {
@@ -79,6 +97,10 @@ export const renderShot = async (p: Project, shotId: string, o: ShotOptions = {}
     samples: o.samples ?? shot.samples, noiseThreshold: shot.noiseThreshold, prefilter: shot.prefilter,
     transparent: shot.transparent, motionBlur: shot.motionBlur, palette: system.palette, faces, fonts: Object.fromEntries(Object.entries(system.fonts).map(([k, f]) => [k, f.family])), params: shot.params,
   };
+  if (!o.outDir) {
+    const cleared = clearStaleFrames(out, job, [job.script, path.join(CORE_BLENDER, 'scenes', 'builders.py')]);
+    if (cleared) o.log?.(`[shot] cleared ${cleared} frames of an earlier version of "${shotId}"`);
+  }
   const jobFile = path.join(out, 'job.json');
   writeFileSync(jobFile, JSON.stringify(job, null, 2));
   await exec(blender.cmd, [...blender.prefix, path.join(CORE_BLENDER, 'scripts', 'render_shot.py'), '--', jobFile], { onLine: (l) => { if (l.startsWith('[shot]')) o.log?.(l); } });

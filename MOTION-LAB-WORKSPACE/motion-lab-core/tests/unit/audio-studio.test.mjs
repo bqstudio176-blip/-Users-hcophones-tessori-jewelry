@@ -128,6 +128,21 @@ test('a 3D shot takes its length from the scenes it covers', async () => {
   assert.throws(() => ml.shotFrames(q, shot({})), /frames or scenes/);
 });
 
+test('frames of an earlier version of a shot are cleared, finished current ones are kept', () => {
+  const out = tempDir();
+  const script = path.join(out, 's.py');
+  const frame = path.join(out, '0000.png');
+  const job = (words, extra = {}) => ({ frameCount: 2, words, only: null, force: false, ...extra });
+  writeFileSync(script, 'a'); writeFileSync(frame, 'x');
+  assert.equal(ml.clearStaleFrames(out, job([1]), [script]), 1, 'unknown origin');
+  writeFileSync(frame, 'x');
+  assert.equal(ml.clearStaleFrames(out, job([1], { only: [0] }), [script]), 0, 'same shot resumes');
+  assert.ok(existsSync(frame));
+  assert.equal(ml.clearStaleFrames(out, job([2]), [script]), 1, 'new word times');
+  writeFileSync(frame, 'x'); writeFileSync(script, 'b');
+  assert.equal(ml.clearStaleFrames(out, job([2]), [script]), 1, 'new script');
+});
+
 test('changing a line after recording it is caught, and a voice never crosses brands', async () => {
   const { root, p } = narrated();
   await ml.narrate(p());
